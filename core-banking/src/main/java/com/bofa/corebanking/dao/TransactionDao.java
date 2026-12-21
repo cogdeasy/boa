@@ -26,14 +26,10 @@ public class TransactionDao {
         this.jdbc = jdbc;
     }
 
-    /** Largest page a client may request from the activity endpoint. */
-    private static final int MAX_PAGE_SIZE = 100;
-
     public List<Transaction> findByAccount(String accountNumber, Date from, Date to, int page, int size) {
         return jdbc.query(SELECT + " WHERE account_number = ? AND business_date BETWEEN ? AND ? "
                         + "ORDER BY posted_at DESC, id DESC LIMIT ? OFFSET ?",
-                MAPPER, accountNumber, new java.sql.Date(from.getTime()), new java.sql.Date(to.getTime()),
-                Math.min(size, MAX_PAGE_SIZE), page * size);
+                MAPPER, accountNumber, new java.sql.Date(from.getTime()), new java.sql.Date(to.getTime()), size, page * size);
     }
 
     public long countByAccount(String accountNumber, Date from, Date to) {
