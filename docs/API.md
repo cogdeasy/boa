@@ -99,4 +99,6 @@ Payments posts money movement through core-banking `POST /transfers` (to the GL-
 
 ## statements-service (`:8082/api/v1/statements`)
 - `GET /{accountNumber}?month=2026-10` → `{ "accountNumber", "period", "openingBalance", "closingBalance", "lines": [Transaction] }`
+  The period is the calendar month. `closingBalance` is the ledger balance at the end of the period (not today's balance),
+  `openingBalance` is `closingBalance` less the period's postings, and `lines` holds every posting in the period.
 - `GET /{accountNumber}/pdf?month=2026-10` → `application/pdf`

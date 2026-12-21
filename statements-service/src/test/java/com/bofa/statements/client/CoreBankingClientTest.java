@@ -80,6 +80,16 @@ public class CoreBankingClientTest {
         }
     }
 
+    @Test
+    public void readsPostingsSinceADateAgainstAFixedPostingSet() {
+        core.expect(requestTo(BASE + "/accounts/104000123455/transactions?from=2026-12-01&page=0&size=500&asOfId=9000"))
+                .andRespond(withSuccess(page(1, 3, 3, 9000), MediaType.APPLICATION_JSON));
+
+        assertEquals(3, client.getTransactions("104000123455", BankDates.parseDate("2026-12-01"), null, 9000L)
+                .getPostings().size());
+        core.verify();
+    }
+
     private static String page(int firstId, int rows, int total, long asOfId) {
         StringBuilder json = new StringBuilder("{\"content\":[");
         for (int i = 0; i < rows; i++) {

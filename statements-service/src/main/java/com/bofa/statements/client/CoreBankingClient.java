@@ -58,18 +58,26 @@ public class CoreBankingClient {
      * The first page fixes the set ({@code asOfId}); later pages are read against it, so a posting made
      * while the statement is being built is neither missed nor shown twice.
      */
-    @SuppressWarnings("unchecked")
     public PostingSnapshot getTransactions(String accountNumber, Date from, Date to) {
+        return getTransactions(accountNumber, from, to, null);
+    }
+
+    /**
+     * As above, read against an already fixed posting set when {@code asOfId} is given. A null {@code to}
+     * reads up to the current business date.
+     */
+    @SuppressWarnings("unchecked")
+    public PostingSnapshot getTransactions(String accountNumber, Date from, Date to, Long asOfId) {
         List<Map<String, Object>> postings = new ArrayList<Map<String, Object>>();
         Set<Object> ids = new HashSet<Object>();
-        Long asOfId = null;
         String ledgerBalance = null;
         for (int page = 0; ; page++) {
             UriComponentsBuilder url = UriComponentsBuilder.fromHttpUrl(baseUrl + "/accounts/" + accountNumber + "/transactions")
-                    .queryParam("from", BankDates.formatDate(from))
-                    .queryParam("to", BankDates.formatDate(to))
-                    .queryParam("page", page)
-                    .queryParam("size", PAGE_SIZE);
+                    .queryParam("from", BankDates.formatDate(from));
+            if (to != null) {
+                url.queryParam("to", BankDates.formatDate(to));
+            }
+            url.queryParam("page", page).queryParam("size", PAGE_SIZE);
             if (asOfId != null) {
                 url.queryParam("asOfId", asOfId);
             }
@@ -82,9 +90,11 @@ public class CoreBankingClient {
             long pageAsOfId = ((Number) body.get("asOfId")).longValue();
             if (asOfId == null) {
                 asOfId = pageAsOfId;
-                ledgerBalance = String.valueOf(body.get("ledgerBalanceAsOf"));
             } else if (asOfId != pageAsOfId) {
                 throw new IllegalStateException("core-banking changed the posting set between pages; statement would be inconsistent");
+            }
+            if (ledgerBalance == null) {
+                ledgerBalance = String.valueOf(body.get("ledgerBalanceAsOf"));
             }
             List<Map<String, Object>> content = (List<Map<String, Object>>) body.get("content");
             long total = ((Number) body.get("total")).longValue();
@@ -99,7 +109,7 @@ public class CoreBankingClient {
             }
             postings.addAll(content);
             if (postings.size() >= total || content.isEmpty()) {
-                return new PostingSnapshot(postings, ledgerBalance);
+                return new PostingSnapshot(postings, ledgerBalance, asOfId);
             }
         }
     }
@@ -108,10 +118,16 @@ public class CoreBankingClient {
     public static final class PostingSnapshot {
         private final List<Map<String, Object>> postings;
         private final String ledgerBalance;
+        private final long asOfId;
 
-        public PostingSnapshot(List<Map<String, Object>> postings, String ledgerBalance) {
+        public PostingSnapshot(List<Map<String, Object>> postings, String ledgerBalance, long asOfId) {
             this.postings = postings;
             this.ledgerBalance = ledgerBalance;
+            this.asOfId = asOfId;
+        }
+
+        public long getAsOfId() {
+            return asOfId;
         }
 
         public List<Map<String, Object>> getPostings() {

@@ -61,11 +61,12 @@ public class StatementController {
         CoreBankingClient.PostingSnapshot snapshot = coreBanking.getTransactions(accountNumber, from, to);
         List<Map<String, Object>> lines = snapshot.getPostings();
 
-        BigDecimal closing = new BigDecimal(snapshot.getLedgerBalance());
-        BigDecimal movement = BigDecimal.ZERO;
-        for (Map<String, Object> line : lines) {
-            movement = movement.add(new BigDecimal(String.valueOf(line.get("amount"))));
-        }
+        // The snapshot balance is the balance now; take off what was posted after the period, read from
+        // the same posting set, to get the balance at the end of the period.
+        List<Map<String, Object>> postedSince = coreBanking
+                .getTransactions(accountNumber, BankDates.addDays(to, 1), null, snapshot.getAsOfId()).getPostings();
+        BigDecimal closing = new BigDecimal(snapshot.getLedgerBalance()).subtract(sum(postedSince));
+        BigDecimal movement = sum(lines);
 
         Map<String, Object> statement = new LinkedHashMap<String, Object>();
         statement.put("accountNumber", accountNumber);
@@ -76,5 +77,13 @@ public class StatementController {
         statement.put("closingBalance", closing.toPlainString());
         statement.put("lines", lines);
         return statement;
+    }
+
+    private static BigDecimal sum(List<Map<String, Object>> postings) {
+        BigDecimal total = BigDecimal.ZERO;
+        for (Map<String, Object> posting : postings) {
+            total = total.add(new BigDecimal(String.valueOf(posting.get("amount"))));
+        }
+        return total;
     }
 }
