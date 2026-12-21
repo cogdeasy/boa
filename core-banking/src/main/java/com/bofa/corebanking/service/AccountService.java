@@ -22,6 +22,11 @@ import java.util.Map;
 @Service
 public class AccountService {
 
+    static final int SEARCH_WINDOW_DAYS = 90;
+    static final int SEARCH_MAX_ROWS = 200;
+    static final int SEARCH_MIN_QUERY_LENGTH = 2;
+    static final int SEARCH_MAX_QUERY_LENGTH = 60;
+
     private final AccountDao accountDao;
     private final CustomerDao customerDao;
     private final TransactionDao transactionDao;
@@ -77,8 +82,21 @@ public class AccountService {
         return result;
     }
 
+    /**
+     * Search is always bounded to the last {@value #SEARCH_WINDOW_DAYS} days and {@value #SEARCH_MAX_ROWS}
+     * rows. The bounds are deliberately not configurable: widening the scope to the full posting
+     * history exhausted the connection pool in INC-4471 (BOF-28).
+     */
     public List<Transaction> searchTransactions(String query, String accountNumber) {
-        return transactionDao.search(query, accountNumber);
+        if (query == null || query.trim().isEmpty() || query.length() < SEARCH_MIN_QUERY_LENGTH
+                || query.length() > SEARCH_MAX_QUERY_LENGTH) {
+            throw new BankingException("INVALID_QUERY", 400, "Search text must be between " + SEARCH_MIN_QUERY_LENGTH
+                    + " and " + SEARCH_MAX_QUERY_LENGTH + " characters");
+        }
+        Date to = BankDates.businessDate(new Date());
+        // The date range is inclusive at both ends, so today is day 1 of the window.
+        Date from = BankDates.addDays(to, -(SEARCH_WINDOW_DAYS - 1));
+        return transactionDao.search(query, accountNumber, from, to, SEARCH_MAX_ROWS);
     }
 
     public long placeHold(String accountNumber, BigDecimal amount, String reason, Date releaseOn, String teller) {
