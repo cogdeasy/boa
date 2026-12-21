@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
@@ -18,12 +19,14 @@ import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 @RestController
 @RequestMapping("/api/v1/statements")
 public class StatementController {
 
     private static final int STATEMENT_CYCLE_DAYS = 30;
+    private static final Pattern MONTH = Pattern.compile("[0-9]{4}-(0[1-9]|1[0-2])");
 
     private final CoreBankingClient coreBanking;
     private final StatementPdfRenderer renderer;
@@ -49,7 +52,24 @@ public class StatementController {
                 .body(pdf);
     }
 
+    @ExceptionHandler(InvalidMonthException.class)
+    public ResponseEntity<Map<String, Object>> invalidMonth(InvalidMonthException e) {
+        Map<String, Object> body = new LinkedHashMap<String, Object>();
+        body.put("code", "BAD_REQUEST");
+        body.put("message", e.getMessage());
+        return ResponseEntity.badRequest().body(body);
+    }
+
+    static class InvalidMonthException extends IllegalArgumentException {
+        InvalidMonthException() {
+            super("month must be a calendar month in yyyy-MM format, e.g. 2026-10");
+        }
+    }
+
     private Map<String, Object> build(String accountNumber, String month) {
+        if (!MONTH.matcher(month).matches()) {
+            throw new InvalidMonthException();
+        }
         Date from = BankDates.parseDate(month + "-01");
         Date to = BankDates.addDays(from, STATEMENT_CYCLE_DAYS - 1);
 

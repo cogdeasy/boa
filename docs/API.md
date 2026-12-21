@@ -96,3 +96,4 @@ Payments posts money movement through core-banking `POST /transfers` (to the GL-
 ## statements-service (`:8082/api/v1/statements`)
 - `GET /{accountNumber}?month=2026-10` → `{ "accountNumber", "period", "openingBalance", "closingBalance", "lines": [Transaction] }`
 - `GET /{accountNumber}/pdf?month=2026-10` → `application/pdf`
+- `month` must be a calendar month in `yyyy-MM` format (`01`–`12`); anything else → `400 { "code": "BAD_REQUEST", "message" }`
