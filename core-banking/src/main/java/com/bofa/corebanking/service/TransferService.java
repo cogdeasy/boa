@@ -62,6 +62,11 @@ public class TransferService {
             throw new BankingException("SAME_ACCOUNT", 422, "From and to accounts must differ");
         }
 
+        // Lock both rows, in account number order, so the checks and balances below use current values.
+        boolean fromFirst = fromNumber.compareTo(toNumber) < 0;
+        accountDao.lockLedgerBalance(fromFirst ? fromNumber : toNumber);
+        accountDao.lockLedgerBalance(fromFirst ? toNumber : fromNumber);
+
         Account from = accountDao.findByNumber(fromNumber);
         Account to = accountDao.findByNumber(toNumber);
         if (from == null || to == null) {
@@ -86,10 +91,8 @@ public class TransferService {
             }
         }
 
-        BigDecimal fromBalance = from.getLedgerBalance().subtract(amount);
-        BigDecimal toBalance = to.getLedgerBalance().add(amount);
-        accountDao.updateLedgerBalance(fromNumber, fromBalance);
-        accountDao.updateLedgerBalance(toNumber, toBalance);
+        BigDecimal fromBalance = accountDao.adjustLedgerBalance(fromNumber, amount.negate());
+        BigDecimal toBalance = accountDao.adjustLedgerBalance(toNumber, amount);
 
         Transfer t = new Transfer();
         t.setTransferId("TRF-" + ID_DATE.format(now) + "-" + String.format("%06d", transferDao.nextSequence()));
