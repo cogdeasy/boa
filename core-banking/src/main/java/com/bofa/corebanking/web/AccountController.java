@@ -2,6 +2,7 @@ package com.bofa.corebanking.web;
 
 import com.bofa.common.util.BankDates;
 import com.bofa.corebanking.domain.Account;
+import com.bofa.corebanking.domain.BankingException;
 import com.bofa.corebanking.service.AccountService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -50,6 +51,9 @@ public class AccountController {
     @RequestMapping(value = "/{accountNumber}/holds", method = RequestMethod.POST)
     @ResponseStatus(HttpStatus.CREATED)
     public Map<String, Object> placeHold(@PathVariable String accountNumber, @RequestBody HoldRequest request) {
+        if (request.releaseOn == null || request.releaseOn.trim().isEmpty()) {
+            throw new BankingException("VALIDATION", 400, "releaseOn is required (yyyy-MM-dd)");
+        }
         long id = accountService.placeHold(accountNumber, new BigDecimal(request.amount), request.reason,
                 BankDates.parseDate(request.releaseOn), currentUser.username());
         Map<String, Object> body = new HashMap<String, Object>();
