@@ -89,6 +89,10 @@ public class AccountService {
         if (amount.signum() <= 0) {
             throw new BankingException("INVALID_AMOUNT", 400, "Hold amount must be positive");
         }
+        if (!account.isGeneralLedger() && amount.compareTo(account.getAvailableBalance()) > 0) {
+            throw new BankingException("HOLD_EXCEEDS_AVAILABLE", 422,
+                    "Hold amount exceeds the available balance of " + account.getAvailableBalance());
+        }
         long id = holdDao.insert(accountNumber, amount, reason.trim().toUpperCase(), teller, releaseOn);
         AuditLogger.record("AUD-HOLD-PLACED", teller, "account=" + accountNumber + " amount=" + amount + " reason=" + reason);
         return id;
