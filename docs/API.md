@@ -41,6 +41,7 @@ Authentication is HTTP Basic against the core-banking user store. Roles: `CUSTOM
 - `GET /customers/{cif}/accounts` → `[Account]`
 
 ### Accounts
+A `CUSTOMER` may read only accounts held under their own CIF; any other account number (another customer's, a GL account or an unknown one) returns `403 { "code": "FORBIDDEN", "message": "Not your account" }`. `TELLER` and `OPS` may read any account.
 - `GET /accounts/{accountNumber}` → `Account`
   ```json
   { "accountNumber": "104000123455", "maskedNumber": "********3455", "cif": "100000001",

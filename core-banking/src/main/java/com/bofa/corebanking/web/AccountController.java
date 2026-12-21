@@ -2,6 +2,7 @@ package com.bofa.corebanking.web;
 
 import com.bofa.common.util.BankDates;
 import com.bofa.corebanking.domain.Account;
+import com.bofa.corebanking.domain.BankingException;
 import com.bofa.corebanking.service.AccountService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -32,6 +33,7 @@ public class AccountController {
 
     @RequestMapping(value = "/{accountNumber}", method = RequestMethod.GET)
     public Account get(@PathVariable String accountNumber) {
+        requireOwnAccount(accountNumber);
         return accountService.getAccount(accountNumber);
     }
 
@@ -41,6 +43,7 @@ public class AccountController {
                                             @RequestParam(value = "to", required = false) String to,
                                             @RequestParam(value = "page", defaultValue = "0") int page,
                                             @RequestParam(value = "size", defaultValue = "50") int size) {
+        requireOwnAccount(accountNumber);
         return accountService.getTransactions(accountNumber,
                 from == null ? null : BankDates.parseDate(from),
                 to == null ? null : BankDates.parseDate(to),
@@ -60,6 +63,13 @@ public class AccountController {
         body.put("releaseOn", request.releaseOn);
         body.put("status", "ACTIVE");
         return body;
+    }
+
+    /** Customers get the same 403 for another customer's account and for an unknown one, so numbers cannot be probed. */
+    private void requireOwnAccount(String accountNumber) {
+        if (currentUser.isCustomer() && !accountService.isOwnedBy(accountNumber, currentUser.cif())) {
+            throw new BankingException("FORBIDDEN", 403, "Not your account");
+        }
     }
 
     public static class HoldRequest {

@@ -60,6 +60,11 @@ public class AccountService {
         return a;
     }
 
+    public boolean isOwnedBy(String accountNumber, String cif) {
+        Account a = accountDao.findByNumber(accountNumber);
+        return a != null && cif != null && cif.equals(a.getCif());
+    }
+
     public Map<String, Object> getTransactions(String accountNumber, Date from, Date to, int page, int size) {
         getAccount(accountNumber);
         if (to == null) {
