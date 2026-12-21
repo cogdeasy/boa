@@ -48,9 +48,9 @@ public class StatementControllerTest {
     private static CoreBankingClient coreWith(List<Map<String, Object>> lines) {
         CoreBankingClient core = mock(CoreBankingClient.class);
         Map<String, Object> account = new HashMap<String, Object>();
-        account.put("ledgerBalance", "4812.33");
+        account.put("ledgerBalance", "9999.99"); // moved on since the posting set was fixed; must not be used
         when(core.getAccount(ACCOUNT)).thenReturn(account);
-        when(core.getTransactions(eq(ACCOUNT), any(Date.class), any(Date.class))).thenReturn(lines);
+        when(core.getTransactions(eq(ACCOUNT), any(Date.class), any(Date.class))).thenReturn(new CoreBankingClient.PostingSnapshot(lines, "4812.33"));
         return core;
     }
 

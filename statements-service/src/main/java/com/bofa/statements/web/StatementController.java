@@ -56,9 +56,12 @@ public class StatementController {
         Date to = BankDates.addDays(cal.getTime(), -1);
 
         Map<String, Object> account = coreBanking.getAccount(accountNumber);
-        List<Map<String, Object>> lines = coreBanking.getTransactions(accountNumber, from, to);
+        // The closing balance comes with the postings, not from the account read: a posting made in
+        // between would otherwise be in one and not the other.
+        CoreBankingClient.PostingSnapshot snapshot = coreBanking.getTransactions(accountNumber, from, to);
+        List<Map<String, Object>> lines = snapshot.getPostings();
 
-        BigDecimal closing = new BigDecimal(String.valueOf(account.get("ledgerBalance")));
+        BigDecimal closing = new BigDecimal(snapshot.getLedgerBalance());
         BigDecimal movement = BigDecimal.ZERO;
         for (Map<String, Object> line : lines) {
             movement = movement.add(new BigDecimal(String.valueOf(line.get("amount"))));

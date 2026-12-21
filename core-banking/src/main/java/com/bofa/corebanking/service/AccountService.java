@@ -22,6 +22,9 @@ import java.util.Map;
 @Service
 public class AccountService {
 
+    /** Largest page a client may request from the activity endpoint; statements-service reads at this size. */
+    static final int MAX_PAGE_SIZE = 500;
+
     private final AccountDao accountDao;
     private final CustomerDao customerDao;
     private final TransactionDao transactionDao;
@@ -60,7 +63,19 @@ public class AccountService {
         return a;
     }
 
-    public Map<String, Object> getTransactions(String accountNumber, Date from, Date to, int page, int size) {
+    /**
+     * One page of account activity. Every page is read against a fixed posting set: postings up to
+     * {@code asOfId} (the account's newest posting when the caller sends none). A caller that reads
+     * several pages passes the {@code asOfId} of the first response back, so postings made in between
+     * cannot shift rows across pages; {@code ledgerBalanceAsOf} is the balance for that same set.
+     */
+    public Map<String, Object> getTransactions(String accountNumber, Date from, Date to, Long asOfId, int page, int size) {
+        if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
+            throw new BankingException("INVALID_PAGE", 400, "page must be 0 or more and size between 1 and " + MAX_PAGE_SIZE);
+        }
+        if (asOfId != null && asOfId < 0) {
+            throw new BankingException("INVALID_PAGE", 400, "asOfId must be 0 or more");
+        }
         getAccount(accountNumber);
         if (to == null) {
             to = BankDates.businessDate(new Date());
@@ -68,12 +83,15 @@ public class AccountService {
         if (from == null) {
             from = BankDates.addDays(to, -90);
         }
-        List<Transaction> content = transactionDao.findByAccount(accountNumber, from, to, page, size);
+        long snapshot = asOfId != null ? asOfId : transactionDao.latestId(accountNumber);
+        List<Transaction> content = transactionDao.findByAccount(accountNumber, from, to, snapshot, page, size);
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("content", content);
         result.put("page", page);
         result.put("size", size);
-        result.put("total", transactionDao.countByAccount(accountNumber, from, to));
+        result.put("total", transactionDao.countByAccount(accountNumber, from, to, snapshot));
+        result.put("asOfId", snapshot);
+        result.put("ledgerBalanceAsOf", transactionDao.ledgerBalanceAsOf(accountNumber, snapshot).toPlainString());
         return result;
     }
 

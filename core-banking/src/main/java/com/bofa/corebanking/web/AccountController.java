@@ -39,12 +39,13 @@ public class AccountController {
     public Map<String, Object> transactions(@PathVariable String accountNumber,
                                             @RequestParam(value = "from", required = false) String from,
                                             @RequestParam(value = "to", required = false) String to,
+                                            @RequestParam(value = "asOfId", required = false) Long asOfId,
                                             @RequestParam(value = "page", defaultValue = "0") int page,
                                             @RequestParam(value = "size", defaultValue = "50") int size) {
         return accountService.getTransactions(accountNumber,
                 from == null ? null : BankDates.parseDate(from),
                 to == null ? null : BankDates.parseDate(to),
-                page, size);
+                asOfId, page, size);
     }
 
     @RequestMapping(value = "/{accountNumber}/holds", method = RequestMethod.POST)

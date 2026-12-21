@@ -14,8 +14,10 @@ import javax.annotation.PostConstruct;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** Reads account and posting data from core-banking over the internal service account. */
 @Component
@@ -51,21 +53,38 @@ public class CoreBankingClient {
         return response.getBody();
     }
 
-    /** Every posting in the period: reads pages until core-banking's {@code total} is reached. */
+    /**
+     * Every posting in the period, with the ledger balance that belongs to exactly that posting set.
+     * The first page fixes the set ({@code asOfId}); later pages are read against it, so a posting made
+     * while the statement is being built is neither missed nor shown twice.
+     */
     @SuppressWarnings("unchecked")
-    public List<Map<String, Object>> getTransactions(String accountNumber, Date from, Date to) {
+    public PostingSnapshot getTransactions(String accountNumber, Date from, Date to) {
         List<Map<String, Object>> postings = new ArrayList<Map<String, Object>>();
+        Set<Object> ids = new HashSet<Object>();
+        Long asOfId = null;
+        String ledgerBalance = null;
         for (int page = 0; ; page++) {
-            String url = UriComponentsBuilder.fromHttpUrl(baseUrl + "/accounts/" + accountNumber + "/transactions")
+            UriComponentsBuilder url = UriComponentsBuilder.fromHttpUrl(baseUrl + "/accounts/" + accountNumber + "/transactions")
                     .queryParam("from", BankDates.formatDate(from))
                     .queryParam("to", BankDates.formatDate(to))
                     .queryParam("page", page)
-                    .queryParam("size", PAGE_SIZE)
-                    .build().toUriString();
-            ResponseEntity<Map> response = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<Void>(headers), Map.class);
+                    .queryParam("size", PAGE_SIZE);
+            if (asOfId != null) {
+                url.queryParam("asOfId", asOfId);
+            }
+            ResponseEntity<Map> response = restTemplate.exchange(url.build().toUriString(), HttpMethod.GET,
+                    new HttpEntity<Void>(headers), Map.class);
             Map<String, Object> body = response.getBody();
-            if (body == null || body.get("content") == null) {
+            if (body == null || body.get("content") == null || body.get("asOfId") == null || body.get("ledgerBalanceAsOf") == null) {
                 throw new IllegalStateException("No postings page " + page + " returned for statement period");
+            }
+            long pageAsOfId = ((Number) body.get("asOfId")).longValue();
+            if (asOfId == null) {
+                asOfId = pageAsOfId;
+                ledgerBalance = String.valueOf(body.get("ledgerBalanceAsOf"));
+            } else if (asOfId != pageAsOfId) {
+                throw new IllegalStateException("core-banking changed the posting set between pages; statement would be inconsistent");
             }
             List<Map<String, Object>> content = (List<Map<String, Object>>) body.get("content");
             long total = ((Number) body.get("total")).longValue();
@@ -73,10 +92,34 @@ public class CoreBankingClient {
                 throw new IllegalStateException("core-banking returned " + content.size() + " postings for a page of "
                         + PAGE_SIZE + "; statement would be incomplete");
             }
+            for (Map<String, Object> posting : content) {
+                if (!ids.add(posting.get("id"))) {
+                    throw new IllegalStateException("core-banking returned a posting twice; statement would be wrong");
+                }
+            }
             postings.addAll(content);
             if (postings.size() >= total || content.isEmpty()) {
-                return postings;
+                return new PostingSnapshot(postings, ledgerBalance);
             }
+        }
+    }
+
+    /** The postings of a period and the ledger balance as it stood for that same set of postings. */
+    public static final class PostingSnapshot {
+        private final List<Map<String, Object>> postings;
+        private final String ledgerBalance;
+
+        public PostingSnapshot(List<Map<String, Object>> postings, String ledgerBalance) {
+            this.postings = postings;
+            this.ledgerBalance = ledgerBalance;
+        }
+
+        public List<Map<String, Object>> getPostings() {
+            return postings;
+        }
+
+        public String getLedgerBalance() {
+            return ledgerBalance;
         }
     }
 }
