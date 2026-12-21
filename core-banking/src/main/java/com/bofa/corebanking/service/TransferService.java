@@ -62,6 +62,8 @@ public class TransferService {
             throw new BankingException("SAME_ACCOUNT", 422, "From and to accounts must differ");
         }
 
+        // funds, daily limit and both new balances are computed from rows no other writer can change
+        accountDao.lockForBalanceUpdate(fromNumber, toNumber);
         Account from = accountDao.findByNumber(fromNumber);
         Account to = accountDao.findByNumber(toNumber);
         if (from == null || to == null) {

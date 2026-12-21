@@ -16,7 +16,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.Date;
+import java.util.List;
 
 /**
  * EOD batch: releases expired holds and accrues daily interest on savings (DDA-SAV) at the posted APY.
@@ -49,8 +53,22 @@ public class EndOfDayJob {
         log.info("EOD start businessDate={}", BankDates.formatDate(businessDate));
         int released = holdDao.releaseExpired(businessDate);
         int accrued = 0;
-        for (Account a : accountDao.findOpenDeposits()) {
-            if (!"DDA-SAV".equals(a.getProductCode()) || a.getLedgerBalance().signum() <= 0) {
+        List<Account> deposits = new ArrayList<Account>(accountDao.findOpenDeposits());
+        // account-number order, the same order transfers lock in
+        Collections.sort(deposits, new Comparator<Account>() {
+            @Override
+            public int compare(Account left, Account right) {
+                return left.getAccountNumber().compareTo(right.getAccountNumber());
+            }
+        });
+        for (Account candidate : deposits) {
+            if (!"DDA-SAV".equals(candidate.getProductCode())) {
+                continue;
+            }
+            // interest is computed from the balance read after the row is locked, not from the list above
+            accountDao.lockForBalanceUpdate(candidate.getAccountNumber());
+            Account a = accountDao.findByNumber(candidate.getAccountNumber());
+            if (a == null || !a.isOpen() || a.getLedgerBalance().signum() <= 0) {
                 continue;
             }
             BigDecimal interest = a.getLedgerBalance().multiply(savingsApy).divide(DAYS_IN_YEAR, 2, RoundingMode.HALF_EVEN);
