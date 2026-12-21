@@ -22,6 +22,10 @@ Authentication is HTTP Basic against the core-banking user store. Roles: `CUSTOM
 | marcus.oyelaran | Welcome1! | CUSTOMER | 100000002 |
 | teller01 | Teller#2019 | TELLER | – |
 | ops.batch | Ops#Batch1 | OPS | – |
+| svc.payments | Svc#Local1 | OPS | – |
+
+`svc.payments` is the service account statements-service and the payments hub call core-banking
+with. The value above exists only in the local H2 seed; deployed environments inject their own.
 
 | account | CIF | product | opening balance |
 |---|---|---|---|

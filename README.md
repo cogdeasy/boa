@@ -28,6 +28,14 @@ The default profile runs on an in-memory H2 database (Oracle compatibility mode)
 reference customers from `data.sql` and generates roughly six years of posting history.
 `-Dspring.profiles.active=oracle` targets the production database.
 
+No credential is committed in `application.yml`; they are read from the environment:
+
+| variable | used by | notes |
+|---|---|---|
+| `BOFA_DB_USERNAME`, `BOFA_DB_PASSWORD` | core-banking, `oracle` profile | required, no default |
+| `BOFA_PAYMENTS_HUB_SERVICE_PASSWORD` | core-banking | payments hub service account |
+| `BOFA_CORE_BANKING_PASSWORD` | statements-service | password of `svc.payments` on core-banking; locally the seed value in `docs/API.md` |
+
 Quick check:
 
 ```bash
