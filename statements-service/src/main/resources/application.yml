@@ -9,6 +9,14 @@ spring:
     serialization:
       write-dates-as-timestamps: false
 
+management:
+  endpoints:
+    web:
+      # keep the probe URLs at /health and /info
+      base-path: /
+      exposure:
+        include: health,info
+
 bofa:
   core-banking:
     base-url: http://localhost:8080/api/v1
