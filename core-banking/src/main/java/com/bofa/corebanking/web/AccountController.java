@@ -23,15 +23,18 @@ public class AccountController {
 
     private final AccountService accountService;
     private final CurrentUser currentUser;
+    private final AccountAccess accountAccess;
 
     @Autowired
-    public AccountController(AccountService accountService, CurrentUser currentUser) {
+    public AccountController(AccountService accountService, CurrentUser currentUser, AccountAccess accountAccess) {
         this.accountService = accountService;
         this.currentUser = currentUser;
+        this.accountAccess = accountAccess;
     }
 
     @RequestMapping(value = "/{accountNumber}", method = RequestMethod.GET)
     public Account get(@PathVariable String accountNumber) {
+        accountAccess.requireRead(accountNumber);
         return accountService.getAccount(accountNumber);
     }
 
@@ -41,6 +44,7 @@ public class AccountController {
                                             @RequestParam(value = "to", required = false) String to,
                                             @RequestParam(value = "page", defaultValue = "0") int page,
                                             @RequestParam(value = "size", defaultValue = "50") int size) {
+        accountAccess.requireRead(accountNumber);
         return accountService.getTransactions(accountNumber,
                 from == null ? null : BankDates.parseDate(from),
                 to == null ? null : BankDates.parseDate(to),
