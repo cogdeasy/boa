@@ -45,6 +45,9 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
                 .antMatchers("/api/v1/ops/**").hasRole("OPS")
                 .antMatchers(HttpMethod.POST, "/api/v1/accounts/*/holds").hasRole("TELLER")
                 .antMatchers("/api/v1/**").authenticated()
+                // Deny by default: any path not listed above (including other spellings Spring MVC
+                // routes to the Swagger handlers, such as /v2/api-docs.json) is staff-only.
+                .anyRequest().hasAnyRole("TELLER", "OPS")
                 .and()
                 .httpBasic().realmName("bofa");
     }

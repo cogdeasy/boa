@@ -22,8 +22,45 @@ public class ApiDocsSecurityTest {
             "/v2/api-docs", "/swagger-ui.html", "/swagger-resources", "/webjars/springfox-swagger-ui/springfox.js"
     };
 
+    /** Other spellings Spring MVC routes to the same handlers (suffix, trailing slash, case), plus unlisted paths. */
+    private static final String[] DOC_PATH_VARIANTS = {
+            "/v2/api-docs.json", "/v2/api-docs/", "/v2/api-docs.xml", "/v2/api-docs?group=default", "/V2/API-DOCS",
+            "/swagger-ui.html/", "/swagger-resources.json", "/swagger-resources/", "/swagger-resources/configuration/ui.json",
+            "/swagger-resources/configuration/security/", "/no-such-page"
+    };
+
     @Autowired
     private TestRestTemplate rest;
+
+    @Test
+    public void anonymousCallerIsRefusedOnEveryUrlVariant() {
+        for (String path : DOC_PATH_VARIANTS) {
+            assertEquals(path, HttpStatus.UNAUTHORIZED, rest.getForEntity(path, String.class).getStatusCode());
+        }
+    }
+
+    @Test
+    public void customerIsForbiddenOnEveryUrlVariant() {
+        for (String path : DOC_PATH_VARIANTS) {
+            assertEquals(path, HttpStatus.FORBIDDEN,
+                    rest.withBasicAuth("dana.whitfield", "Welcome1!").getForEntity(path, String.class).getStatusCode());
+        }
+    }
+
+    @Test
+    public void tellerCanReadTheSpecThroughAVariant() {
+        ResponseEntity<String> teller = rest.withBasicAuth("teller01", "Teller#2019").getForEntity("/v2/api-docs.json", String.class);
+        assertEquals(HttpStatus.OK, teller.getStatusCode());
+        assertTrue(teller.getBody().contains("/api/v1/ops/eod/run"));
+    }
+
+    @Test
+    public void customerApiAndHealthAreUnchanged() {
+        assertEquals(HttpStatus.OK, rest.getForEntity("/health", String.class).getStatusCode());
+        assertEquals(HttpStatus.OK,
+                rest.withBasicAuth("dana.whitfield", "Welcome1!").getForEntity("/api/v1/customers/me", String.class).getStatusCode());
+        assertEquals(HttpStatus.UNAUTHORIZED, rest.getForEntity("/api/v1/customers/me", String.class).getStatusCode());
+    }
 
     @Test
     public void anonymousCallerIsRefused() {
