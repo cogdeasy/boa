@@ -80,6 +80,8 @@ Authentication is HTTP Basic against the core-banking user store. Roles: `CUSTOM
     `422 { "code": "LIMIT_EXCEEDED", "message": "Amount exceeds the per-transfer limit of 15000.00 for CC-VISA" }`.
     Customer-initiated transfers are also checked against the source account's daily transfer limit (`422 LIMIT_EXCEEDED`).
   - A destination product with no `product_limit` row fails closed: `422 PRODUCT_LIMIT_NOT_CONFIGURED`.
+  - Overlapping requests are serialised per account: funds and the daily limit are checked against the balance at the time of posting.
+    An `idempotencyKey` posts at most once, including for overlapping retries; every other request with that key gets `409 DUPLICATE`.
   - Card payment example: `{ "fromAccount": "104000123463", "toAccount": "440000528719", "amount": "250.00" }` → `201`.
 - `GET /transfers/{transferId}` → transfer record.
 

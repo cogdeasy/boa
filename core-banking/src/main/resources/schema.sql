@@ -56,7 +56,8 @@ CREATE TABLE book_transfer (
     status           VARCHAR(10)    NOT NULL,
     initiated_by     VARCHAR(40)    NOT NULL,
     posted_at        TIMESTAMP      NOT NULL,
-    business_date    DATE           NOT NULL
+    business_date    DATE           NOT NULL,
+    CONSTRAINT uq_book_transfer_idempotency_key UNIQUE (idempotency_key)
 );
 
 CREATE TABLE funds_hold (
