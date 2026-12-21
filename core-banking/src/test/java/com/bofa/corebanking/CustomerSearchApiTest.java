@@ -60,6 +60,13 @@ public class CustomerSearchApiTest {
     }
 
     @Test
+    public void commentInjectionPayloadDoesNotReturnEveryCustomer() {
+        ResponseEntity<String> response = search("x') OR 1=1 --", String.class);
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals("[]", response.getBody());
+    }
+
+    @Test
     public void prefixSearchIsStillCaseInsensitive() {
         ResponseEntity<List> response = search("oye", List.class);
         assertEquals(HttpStatus.OK, response.getStatusCode());
