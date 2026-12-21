@@ -33,13 +33,17 @@ public class CoreBankingClient {
     @Value("${bofa.core-banking.username:svc.payments}")
     private String username;
 
-    @Value("${bofa.core-banking.password:}")
+    @Value("${bofa.core-banking.password}")
     private String password;
 
     private HttpHeaders headers;
 
     @PostConstruct
     void init() {
+        if (password == null || password.trim().isEmpty()) {
+            throw new IllegalStateException(
+                    "bofa.core-banking.password is not set; export BOFA_CORE_BANKING_PASSWORD");
+        }
         headers = new HttpHeaders();
         String basic = org.apache.commons.codec.binary.Base64.encodeBase64String(
                 (username + ":" + password).getBytes(StandardCharsets.UTF_8));
