@@ -75,7 +75,9 @@ Authentication is HTTP Basic against the core-banking user store. Roles: `CUSTOM
 ### Transfers (internal book transfers; also used by boa-payments to post)
 - `POST /transfers` (201 Created) `{ "fromAccount": "104000123455", "toAccount": "104000123463", "amount": "250.00", "memo": "Rainy day", "idempotencyKey": "uuid" }`
   → `201 { "transferId": "TRF-20261125-000231", "status": "POSTED", "postedAt": "...", "businessDate": "..." }`
-  Errors: `422 { "code": "NSF", "message": "Insufficient available funds" }`, `422 LIMIT_EXCEEDED`, `422 PRODUCT_LIMIT_NOT_CONFIGURED`, `404 ACCOUNT_NOT_FOUND`, `409 DUPLICATE`.
+  Errors: `422 { "code": "NSF", "message": "Insufficient available funds" }`, `422 LIMIT_EXCEEDED`, `422 PRODUCT_LIMIT_NOT_CONFIGURED`, `404 ACCOUNT_NOT_FOUND`,
+  `409 { "code": "DUPLICATE", "message": "Transfer already submitted as TRF-20261125-000231", "transferId": "TRF-20261125-000231" }`
+  when the `idempotencyKey` was already used; `transferId` is the transfer posted for that key.
   - Every transfer is checked against the destination product's per-transfer limit (see Accounts), before funds and daily limits:
     `422 { "code": "LIMIT_EXCEEDED", "message": "Amount exceeds the per-transfer limit of 15000.00 for CC-VISA" }`.
     Customer-initiated transfers are also checked against the source account's daily transfer limit (`422 LIMIT_EXCEEDED`).
