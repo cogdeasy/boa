@@ -15,28 +15,30 @@ public final class BankDates {
     public static final TimeZone BANK_TZ = TimeZone.getTimeZone("America/New_York");
     public static final int EOD_CUTOFF_HOUR = 20;
 
-    private static final SimpleDateFormat ISO_DATE = new SimpleDateFormat("yyyy-MM-dd");
-    private static final SimpleDateFormat ISO_TIMESTAMP = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss");
-
-    static {
-        ISO_DATE.setTimeZone(BANK_TZ);
-        ISO_TIMESTAMP.setTimeZone(BANK_TZ);
-    }
+    private static final String ISO_DATE = "yyyy-MM-dd";
+    private static final String ISO_TIMESTAMP = "yyyy-MM-dd'T'HH:mm:ss";
 
     private BankDates() {
     }
 
+    /** SimpleDateFormat keeps its working calendar in the instance, so one is never shared between calls. */
+    private static SimpleDateFormat formatter(String pattern) {
+        SimpleDateFormat format = new SimpleDateFormat(pattern);
+        format.setTimeZone(BANK_TZ);
+        return format;
+    }
+
     public static String formatDate(Date date) {
-        return ISO_DATE.format(date);
+        return formatter(ISO_DATE).format(date);
     }
 
     public static String formatTimestamp(Date date) {
-        return ISO_TIMESTAMP.format(date);
+        return formatter(ISO_TIMESTAMP).format(date);
     }
 
     public static Date parseDate(String value) {
         try {
-            return ISO_DATE.parse(value);
+            return formatter(ISO_DATE).parse(value);
         } catch (ParseException e) {
             throw new IllegalArgumentException("Invalid date: " + value, e);
         }
