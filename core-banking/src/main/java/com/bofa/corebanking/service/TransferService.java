@@ -49,12 +49,7 @@ public class TransferService {
                              String initiatedBy, boolean enforceDailyLimit) {
         log.info("Transfer request from={} to={} amount={} by={}", fromNumber, toNumber, amount, initiatedBy);
 
-        if (idempotencyKey != null) {
-            Transfer existing = transferDao.findByIdempotencyKey(idempotencyKey);
-            if (existing != null) {
-                throw new BankingException("DUPLICATE", 409, "Transfer already submitted as " + existing.getTransferId());
-            }
-        }
+        rejectDuplicate(idempotencyKey);
         if (amount == null || amount.signum() <= 0) {
             throw new BankingException("INVALID_AMOUNT", 400, "Amount must be positive");
         }
@@ -62,6 +57,10 @@ public class TransferService {
             throw new BankingException("SAME_ACCOUNT", 422, "From and to accounts must differ");
         }
 
+        // funds, daily limit and both new balances are computed from rows no other writer can change
+        accountDao.lockForBalanceUpdate(fromNumber, toNumber);
+        // a retry that was waiting for these rows now sees the transfer the first request committed
+        rejectDuplicate(idempotencyKey);
         Account from = accountDao.findByNumber(fromNumber);
         Account to = accountDao.findByNumber(toNumber);
         if (from == null || to == null) {
@@ -113,6 +112,16 @@ public class TransferService {
         AuditLogger.record("AUD-TRF-POSTED", initiatedBy, "id=" + t.getTransferId() + " from=" + fromNumber + " to=" + toNumber + " amount=" + amount);
         log.info("Transfer {} posted from={} newBalance={} to={} newBalance={}", t.getTransferId(), fromNumber, fromBalance, toNumber, toBalance);
         return t;
+    }
+
+    private void rejectDuplicate(String idempotencyKey) {
+        if (idempotencyKey == null) {
+            return;
+        }
+        Transfer existing = transferDao.findByIdempotencyKey(idempotencyKey);
+        if (existing != null) {
+            throw new BankingException("DUPLICATE", 409, "Transfer already submitted as " + existing.getTransferId());
+        }
     }
 
     /**
