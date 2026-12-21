@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Date;
+import java.util.TreeSet;
 
 /**
  * EOD batch: releases expired holds and accrues daily interest on savings (DDA-SAV) at the posted APY.
@@ -49,8 +50,18 @@ public class EndOfDayJob {
         log.info("EOD start businessDate={}", BankDates.formatDate(businessDate));
         int released = holdDao.releaseExpired(businessDate);
         int accrued = 0;
-        for (Account a : accountDao.findOpenDeposits()) {
-            if (!"DDA-SAV".equals(a.getProductCode()) || a.getLedgerBalance().signum() <= 0) {
+        // Account-number order, the order transfers lock in.
+        TreeSet<String> savings = new TreeSet<String>();
+        for (Account candidate : accountDao.findOpenDeposits()) {
+            if ("DDA-SAV".equals(candidate.getProductCode())) {
+                savings.add(candidate.getAccountNumber());
+            }
+        }
+        for (String accountNumber : savings) {
+            // Interest is computed from the balance read after the row is locked.
+            accountDao.lockForBalanceUpdate(accountNumber);
+            Account a = accountDao.findByNumber(accountNumber);
+            if (a == null || !a.isOpen() || a.getLedgerBalance().signum() <= 0) {
                 continue;
             }
             BigDecimal interest = a.getLedgerBalance().multiply(savingsApy).divide(DAYS_IN_YEAR, 2, RoundingMode.HALF_EVEN);

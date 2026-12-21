@@ -13,6 +13,7 @@ import com.bofa.corebanking.domain.Transfer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -49,12 +50,7 @@ public class TransferService {
                              String initiatedBy, boolean enforceDailyLimit) {
         log.info("Transfer request from={} to={} amount={} by={}", fromNumber, toNumber, amount, initiatedBy);
 
-        if (idempotencyKey != null) {
-            Transfer existing = transferDao.findByIdempotencyKey(idempotencyKey);
-            if (existing != null) {
-                throw new BankingException("DUPLICATE", 409, "Transfer already submitted as " + existing.getTransferId());
-            }
-        }
+        rejectDuplicate(idempotencyKey);
         if (amount == null || amount.signum() <= 0) {
             throw new BankingException("INVALID_AMOUNT", 400, "Amount must be positive");
         }
@@ -62,6 +58,10 @@ public class TransferService {
             throw new BankingException("SAME_ACCOUNT", 422, "From and to accounts must differ");
         }
 
+        // Funds, the daily limit and both new balances are computed from rows no other writer can change.
+        accountDao.lockForBalanceUpdate(fromNumber, toNumber);
+        // A retry that waited for these rows now sees the transfer the first request committed.
+        rejectDuplicate(idempotencyKey);
         Account from = accountDao.findByNumber(fromNumber);
         Account to = accountDao.findByNumber(toNumber);
         if (from == null || to == null) {
@@ -102,7 +102,16 @@ public class TransferService {
         t.setInitiatedBy(initiatedBy);
         t.setPostedAt(now);
         t.setBusinessDate(businessDate);
-        transferDao.insert(t);
+        try {
+            transferDao.insert(t);
+        } catch (DuplicateKeyException e) {
+            if (idempotencyKey == null) {
+                throw e;
+            }
+            // uq_book_transfer_idempotency_key: an overlapping request on other accounts posted this key first
+            log.warn("Duplicate idempotency key on transfer from={} to={} by={}", fromNumber, toNumber, initiatedBy);
+            throw new BankingException("DUPLICATE", 409, "Transfer already submitted");
+        }
 
         String description = memo == null || memo.isEmpty() ? "ONLINE TRANSFER" : "ONLINE TRANSFER " + memo.toUpperCase();
         transactionDao.insert(posting(fromNumber, now, businessDate, "DEBIT", amount.negate(), fromBalance,
@@ -113,6 +122,16 @@ public class TransferService {
         AuditLogger.record("AUD-TRF-POSTED", initiatedBy, "id=" + t.getTransferId() + " from=" + fromNumber + " to=" + toNumber + " amount=" + amount);
         log.info("Transfer {} posted from={} newBalance={} to={} newBalance={}", t.getTransferId(), fromNumber, fromBalance, toNumber, toBalance);
         return t;
+    }
+
+    private void rejectDuplicate(String idempotencyKey) {
+        if (idempotencyKey == null) {
+            return;
+        }
+        Transfer existing = transferDao.findByIdempotencyKey(idempotencyKey);
+        if (existing != null) {
+            throw new BankingException("DUPLICATE", 409, "Transfer already submitted as " + existing.getTransferId());
+        }
     }
 
     /**

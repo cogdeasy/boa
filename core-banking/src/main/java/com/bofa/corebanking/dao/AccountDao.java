@@ -11,6 +11,7 @@ import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.TreeSet;
 
 @Repository
 public class AccountDao {
@@ -32,6 +33,23 @@ public class AccountDao {
             return jdbc.queryForObject(SELECT + " WHERE a.account_number = ?", MAPPER, accountNumber);
         } catch (EmptyResultDataAccessException e) {
             return null;
+        }
+    }
+
+    /**
+     * Locks the account rows until the surrounding transaction ends. Every balance writer calls this
+     * before reading the balance it is going to change. Rows are locked in account-number order so
+     * writers cannot deadlock each other; unknown account numbers are ignored.
+     */
+    public void lockForBalanceUpdate(String... accountNumbers) {
+        TreeSet<String> ordered = new TreeSet<String>();
+        for (String accountNumber : accountNumbers) {
+            if (accountNumber != null) {
+                ordered.add(accountNumber);
+            }
+        }
+        for (String accountNumber : ordered) {
+            jdbc.queryForList("SELECT account_number FROM account WHERE account_number = ? FOR UPDATE", String.class, accountNumber);
         }
     }
 
