@@ -29,6 +29,8 @@ public class TransferService {
 
     private static final Logger log = LoggerFactory.getLogger(TransferService.class);
     private static final SimpleDateFormat ID_DATE = new SimpleDateFormat("yyyyMMdd");
+    // book_transfer.idempotency_key is VARCHAR(64)
+    private static final int MAX_IDEMPOTENCY_KEY_LENGTH = 64;
 
     private final AccountDao accountDao;
     private final TransactionDao transactionDao;
@@ -50,6 +52,10 @@ public class TransferService {
         log.info("Transfer request from={} to={} amount={} by={}", fromNumber, toNumber, amount, initiatedBy);
 
         if (idempotencyKey != null) {
+            if (idempotencyKey.length() > MAX_IDEMPOTENCY_KEY_LENGTH) {
+                throw new BankingException("INVALID_IDEMPOTENCY_KEY", 400,
+                        "idempotencyKey must be at most " + MAX_IDEMPOTENCY_KEY_LENGTH + " characters");
+            }
             Transfer existing = transferDao.findByIdempotencyKey(idempotencyKey);
             if (existing != null) {
                 throw new BankingException("DUPLICATE", 409, "Transfer already submitted as " + existing.getTransferId());

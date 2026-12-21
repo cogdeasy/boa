@@ -16,6 +16,7 @@ import org.springframework.test.context.junit4.SpringRunner;
 import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 
 @RunWith(SpringRunner.class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -55,6 +56,36 @@ public class TransferApiTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         String body = "{\"fromAccount\":\"" + from + "\",\"toAccount\":\"" + to + "\",\"amount\":\"" + amount + "\"}";
+        return rest.withBasicAuth("dana.whitfield", "Welcome1!")
+                .postForEntity("/api/v1/transfers", new HttpEntity<String>(body, headers), Map.class);
+    }
+
+    @Test
+    public void idempotencyKeyLongerThanColumnIsRejectedWith400() {
+        String key = "3f2b8c1e-9a4d-4e7b-8c2f-1a5d6e7f8a9b:7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
+        ResponseEntity<Map> response = transferWithKey("10.00", key);
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertEquals("INVALID_IDEMPOTENCY_KEY", response.getBody().get("code"));
+        assertEquals("idempotencyKey must be at most 64 characters", response.getBody().get("message"));
+        assertFalse(response.getBody().containsKey("detail"));
+    }
+
+    @Test
+    public void idempotencyKeyAtColumnLengthPosts() {
+        StringBuilder key = new StringBuilder();
+        while (key.length() < 64) {
+            key.append('k');
+        }
+        ResponseEntity<Map> response = transferWithKey("10.00", key.toString());
+        assertEquals(HttpStatus.CREATED, response.getStatusCode());
+        assertEquals("POSTED", response.getBody().get("status"));
+    }
+
+    private ResponseEntity<Map> transferWithKey(String amount, String key) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        String body = "{\"fromAccount\":\"104000123455\",\"toAccount\":\"104000123463\",\"amount\":\"" + amount
+                + "\",\"idempotencyKey\":\"" + key + "\"}";
         return rest.withBasicAuth("dana.whitfield", "Welcome1!")
                 .postForEntity("/api/v1/transfers", new HttpEntity<String>(body, headers), Map.class);
     }
