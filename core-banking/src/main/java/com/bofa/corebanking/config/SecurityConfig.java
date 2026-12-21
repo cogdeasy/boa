@@ -42,6 +42,8 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
                 .antMatchers("/h2-console/**").permitAll()
                 .antMatchers("/swagger-ui.html", "/swagger-resources/**", "/v2/api-docs", "/webjars/**").hasAnyRole("TELLER", "OPS")
                 .antMatchers("/health", "/info", "/metrics", "/env", "/trace", "/dump").permitAll()
+                // the other forms Actuator serves the probe and collector endpoints under
+                .antMatchers("/health.json", "/health/", "/info.json", "/info/", "/metrics.json", "/metrics/**").permitAll()
                 .antMatchers("/api/v1/ops/**").hasRole("OPS")
                 .antMatchers(HttpMethod.POST, "/api/v1/accounts/*/holds").hasRole("TELLER")
                 .antMatchers("/api/v1/**").authenticated()

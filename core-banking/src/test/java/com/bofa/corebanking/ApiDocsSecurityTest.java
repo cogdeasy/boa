@@ -56,7 +56,9 @@ public class ApiDocsSecurityTest {
 
     @Test
     public void customerApiAndHealthAreUnchanged() {
-        assertEquals(HttpStatus.OK, rest.getForEntity("/health", String.class).getStatusCode());
+        for (String path : new String[]{"/health", "/health.json", "/health/", "/metrics", "/metrics.json", "/metrics/mem.free", "/info.json"}) {
+            assertEquals(path, HttpStatus.OK, rest.getForEntity(path, String.class).getStatusCode());
+        }
         assertEquals(HttpStatus.OK,
                 rest.withBasicAuth("dana.whitfield", "Welcome1!").getForEntity("/api/v1/customers/me", String.class).getStatusCode());
         assertEquals(HttpStatus.UNAUTHORIZED, rest.getForEntity("/api/v1/customers/me", String.class).getStatusCode());
