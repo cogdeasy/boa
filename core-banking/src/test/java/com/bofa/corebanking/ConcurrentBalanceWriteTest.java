@@ -1,6 +1,7 @@
 package com.bofa.corebanking;
 
 import com.bofa.corebanking.batch.EndOfDayJob;
+import com.bofa.corebanking.domain.BankingException;
 import com.bofa.corebanking.service.TransferService;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -20,6 +21,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.fail;
 
 /**
  * Overlapping balance writers (transfers in both directions and the interest batch) must not
@@ -85,6 +87,52 @@ public class ConcurrentBalanceWriteTest {
         assertEquals(THREADS * ROUNDS, posted);
         assertEquals(checkingBefore.add(postedSince(CHECKING, lastId)), balance(CHECKING));
         assertEquals(savingsBefore.add(postedSince(SAVINGS, lastId)), balance(SAVINGS));
+    }
+
+    @Test
+    public void overlappingRetriesOfOneTransferPostOnce() throws Exception {
+        final String key = "retry-" + System.nanoTime();
+        BigDecimal checkingBefore = balance(CHECKING);
+        ExecutorService pool = Executors.newFixedThreadPool(THREADS);
+        final CountDownLatch start = new CountDownLatch(1);
+        List<Future<String>> results = new ArrayList<Future<String>>();
+        for (int t = 0; t < THREADS; t++) {
+            results.add(pool.submit(new Callable<String>() {
+                @Override
+                public String call() throws Exception {
+                    start.await();
+                    try {
+                        transferService.transfer(CHECKING, SAVINGS, new BigDecimal("3.00"), null, key, "teller01", false);
+                        return "POSTED";
+                    } catch (BankingException e) {
+                        return e.getCode();
+                    }
+                }
+            }));
+        }
+        start.countDown();
+        int posted = 0;
+        int duplicates = 0;
+        for (Future<String> result : results) {
+            String outcome = result.get();
+            posted += "POSTED".equals(outcome) ? 1 : 0;
+            duplicates += "DUPLICATE".equals(outcome) ? 1 : 0;
+        }
+        pool.shutdown();
+
+        assertEquals(1, posted);
+        assertEquals(THREADS - 1, duplicates);
+        assertEquals(checkingBefore.subtract(new BigDecimal("3.00")), balance(CHECKING));
+    }
+
+    @Test
+    public void transferWithoutDestinationIsNotFound() {
+        try {
+            transferService.transfer(CHECKING, null, new BigDecimal("1.00"), null, null, "teller01", false);
+            fail("expected BankingException");
+        } catch (BankingException e) {
+            assertEquals(404, e.getHttpStatus());
+        }
     }
 
     private BigDecimal balance(String accountNumber) {
