@@ -75,7 +75,7 @@ public class TransferService {
         Date now = new Date();
         Date businessDate = BankDates.businessDate(now);
 
-        if (!from.isGeneralLedger() && from.getAvailableBalance().compareTo(amount) < 0) {
+        if (!from.isGeneralLedger() && from.getLedgerBalance().compareTo(amount) < 0) {
             log.warn("NSF on transfer from={} available={} requested={}", fromNumber, from.getAvailableBalance(), amount);
             throw new BankingException("NSF", 422, "Insufficient available funds");
         }
