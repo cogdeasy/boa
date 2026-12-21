@@ -10,6 +10,7 @@ import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
@@ -39,15 +40,26 @@ public class TransactionDao {
 
     /**
      * Free-text search over posting descriptions ("search my transactions" in online banking and the
-     * teller console). Scans every posting for the account; no index can serve a leading wildcard.
+     * teller console). A leading wildcard cannot use an index on description, so the scan is bounded
+     * by the business-date range (served by ix_txn_account_date) and by a row limit.
      */
-    public List<Transaction> search(String query, String accountNumber) {
-        String sql = SELECT + " WHERE LOWER(description) LIKE '%" + query.toLowerCase() + "%'";
+    public List<Transaction> search(String query, String accountNumber, Date from, Date to, int limit) {
+        StringBuilder sql = new StringBuilder(SELECT + " WHERE business_date BETWEEN ? AND ?");
+        List<Object> args = new ArrayList<Object>();
+        args.add(new java.sql.Date(from.getTime()));
+        args.add(new java.sql.Date(to.getTime()));
         if (accountNumber != null && !accountNumber.isEmpty()) {
-            sql += " AND account_number = '" + accountNumber + "'";
+            sql.append(" AND account_number = ?");
+            args.add(accountNumber);
         }
-        sql += " ORDER BY posted_at DESC";
-        return jdbc.query(sql, MAPPER);
+        sql.append(" AND LOWER(description) LIKE ? ESCAPE '!' ORDER BY posted_at DESC, id DESC LIMIT ?");
+        args.add("%" + escapeLike(query.toLowerCase()) + "%");
+        args.add(limit);
+        return jdbc.query(sql.toString(), MAPPER, args.toArray());
+    }
+
+    private static String escapeLike(String value) {
+        return value.replace("!", "!!").replace("%", "!%").replace("_", "!_");
     }
 
     public BigDecimal sumTransfersOutToday(String accountNumber, Date businessDate) {
