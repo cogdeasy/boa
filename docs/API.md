@@ -94,5 +94,8 @@ Authentication is HTTP Basic against the core-banking user store. Roles: `CUSTOM
 Payments posts money movement through core-banking `POST /transfers` (to the GL-SUSP suspense account) and shares `boa-common` (Money, AccountNumbers, BankDates) with core-banking.
 
 ## statements-service (`:8082/api/v1/statements`)
+HTTP Basic with the same users as core-banking (credentials are checked against core-banking). No or wrong
+credentials → `401`. A CUSTOMER may only read accounts under their own CIF (`403` otherwise); TELLER and OPS may
+read any account.
 - `GET /{accountNumber}?month=2026-10` → `{ "accountNumber", "period", "openingBalance", "closingBalance", "lines": [Transaction] }`
 - `GET /{accountNumber}/pdf?month=2026-10` → `application/pdf`
