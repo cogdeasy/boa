@@ -14,7 +14,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
-import java.util.Calendar;
 import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -23,6 +22,8 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/v1/statements")
 public class StatementController {
+
+    private static final int STATEMENT_CYCLE_DAYS = 30;
 
     private final CoreBankingClient coreBanking;
     private final StatementPdfRenderer renderer;
@@ -50,10 +51,7 @@ public class StatementController {
 
     private Map<String, Object> build(String accountNumber, String month) {
         Date from = BankDates.parseDate(month + "-01");
-        Calendar cal = Calendar.getInstance(BankDates.BANK_TZ);
-        cal.setTime(from);
-        cal.add(Calendar.MONTH, 1);
-        Date to = BankDates.addDays(cal.getTime(), -1);
+        Date to = BankDates.addDays(from, STATEMENT_CYCLE_DAYS - 1);
 
         Map<String, Object> account = coreBanking.getAccount(accountNumber);
         List<Map<String, Object>> lines = coreBanking.getTransactions(accountNumber, from, to);
