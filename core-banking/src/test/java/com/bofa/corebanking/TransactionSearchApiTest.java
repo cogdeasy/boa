@@ -46,7 +46,7 @@ public class TransactionSearchApiTest {
         long history = jdbc.queryForObject("SELECT COUNT(*) FROM txn WHERE account_number = ?", Long.class, CHECKING);
         assertTrue("expected the full seeded history, got " + history, history >= 60000);
 
-        String oldest = BankDates.formatDate(BankDates.addDays(BankDates.businessDate(new Date()), -WINDOW_DAYS));
+        String oldest = BankDates.formatDate(BankDates.addDays(BankDates.businessDate(new Date()), -(WINDOW_DAYS - 1)));
         List<Map<String, Object>> hits = search("refund", CHECKING);
         assertFalse(hits.isEmpty());
         for (Map<String, Object> hit : hits) {
@@ -55,6 +55,53 @@ public class TransactionSearchApiTest {
             String businessDate = String.valueOf(hit.get("businessDate"));
             assertTrue("full-history scan is back: posting dated " + businessDate + " is older than " + oldest,
                     businessDate.compareTo(oldest) >= 0);
+        }
+    }
+
+    @Test
+    public void windowIsExactlyNinetyBusinessDatesIncludingToday() {
+        Date today = BankDates.businessDate(new Date());
+        insertPosting(BankDates.addDays(today, -(WINDOW_DAYS - 1)), "WINDOWEDGE DAY 90 OF 90");
+        insertPosting(BankDates.addDays(today, -WINDOW_DAYS), "WINDOWEDGE DAY 91");
+
+        List<Map<String, Object>> hits = search("windowedge", CHECKING);
+        assertEquals(1, hits.size());
+        assertEquals("WINDOWEDGE DAY 90 OF 90", hits.get(0).get("description"));
+    }
+
+    @Test
+    public void boundarySpacesAreMatchedLiterally() {
+        List<Map<String, Object>> marker = search(" #", CHECKING);
+        assertFalse(marker.isEmpty());
+        for (Map<String, Object> hit : marker) {
+            assertTrue(String.valueOf(hit.get("description")).contains(" #"));
+        }
+        // "mkt " is in "WHOLE FDS MKT #10233" but not in "AMAZON MKTPL US*2K41"
+        List<Map<String, Object>> trailing = search("mkt ", CHECKING);
+        assertFalse(trailing.isEmpty());
+        for (Map<String, Object> hit : trailing) {
+            assertTrue(String.valueOf(hit.get("description")).contains("MKT "));
+        }
+        assertTrue(search("   ", CHECKING, HttpStatus.BAD_REQUEST).isEmpty());
+    }
+
+    @Test
+    public void capKeepsTheNewestMatches() {
+        List<Map<String, Object>> hits = search("co", CHECKING);
+        assertEquals(MAX_ROWS, hits.size());
+        Date today = BankDates.businessDate(new Date());
+        List<Long> newest = jdbc.queryForList("SELECT id FROM (SELECT id FROM txn WHERE account_number = ? "
+                        + "AND business_date BETWEEN ? AND ? AND LOWER(description) LIKE '%co%' "
+                        + "ORDER BY posted_at DESC, id DESC) WHERE ROWNUM <= " + MAX_ROWS, Long.class, CHECKING,
+                new java.sql.Date(BankDates.addDays(today, -(WINDOW_DAYS - 1)).getTime()), new java.sql.Date(today.getTime()));
+        for (int i = 0; i < MAX_ROWS; i++) {
+            assertEquals(newest.get(i).longValue(), ((Number) hits.get(i).get("id")).longValue());
+        }
+        String previous = null;
+        for (Map<String, Object> hit : hits) {
+            String postedAt = String.valueOf(hit.get("postedAt"));
+            assertTrue(previous == null || previous.compareTo(postedAt) >= 0);
+            previous = postedAt;
         }
     }
 
@@ -87,6 +134,13 @@ public class TransactionSearchApiTest {
         assertTrue(search("refund", "x' OR '1'='1").isEmpty());
         assertTrue(search("zz' OR '1'='1", CHECKING).isEmpty());
         assertTrue(search("%%", CHECKING).isEmpty());
+    }
+
+    private void insertPosting(Date businessDate, String description) {
+        jdbc.update("INSERT INTO txn (account_number, posted_at, business_date, txn_type, channel, amount, running_balance, "
+                        + "description, status) VALUES (?, ?, ?, 'DEBIT', 'CARD', -1.00, 0.00, ?, 'POSTED')",
+                CHECKING, new java.sql.Timestamp(businessDate.getTime() + 12 * 3600000L),
+                new java.sql.Date(businessDate.getTime()), description);
     }
 
     private List<Map<String, Object>> search(String q, String accountNumber) {

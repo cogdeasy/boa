@@ -41,10 +41,11 @@ public class TransactionDao {
     /**
      * Free-text search over posting descriptions ("search my transactions" in online banking and the
      * teller console). A leading wildcard cannot use an index on description, so the scan is bounded
-     * by the business-date range (served by ix_txn_account_date) and by a row limit.
+     * by the business-date range (served by ix_txn_account_date) and by a row limit. The limit is a
+     * ROWNUM filter over the ordered rows because Oracle has no LIMIT clause; H2 accepts it too.
      */
     public List<Transaction> search(String query, String accountNumber, Date from, Date to, int limit) {
-        StringBuilder sql = new StringBuilder(SELECT + " WHERE business_date BETWEEN ? AND ?");
+        StringBuilder sql = new StringBuilder("SELECT * FROM (" + SELECT + " WHERE business_date BETWEEN ? AND ?");
         List<Object> args = new ArrayList<Object>();
         args.add(new java.sql.Date(from.getTime()));
         args.add(new java.sql.Date(to.getTime()));
@@ -52,7 +53,7 @@ public class TransactionDao {
             sql.append(" AND account_number = ?");
             args.add(accountNumber);
         }
-        sql.append(" AND LOWER(description) LIKE ? ESCAPE '!' ORDER BY posted_at DESC, id DESC LIMIT ?");
+        sql.append(" AND LOWER(description) LIKE ? ESCAPE '!' ORDER BY posted_at DESC, id DESC) WHERE ROWNUM <= ?");
         args.add("%" + escapeLike(query.toLowerCase()) + "%");
         args.add(limit);
         return jdbc.query(sql.toString(), MAPPER, args.toArray());

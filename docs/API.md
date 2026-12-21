@@ -71,8 +71,8 @@ Authentication is HTTP Basic against the core-banking user store. Roles: `CUSTOM
 
 ### Transactions
 - `GET /transactions/search?q=coffee&accountNumber=104000123455` → `[Transaction]` (free-text over description, newest first)
-  - Always limited to the last 90 business-calendar days and the 200 most recent matches. The scope is fixed in code and is not a toggle (INC-4471 / BOF-28).
-  - `q` is matched literally (`%` and `_` are not wildcards) and must be 2–60 characters, else `400 { "code": "INVALID_QUERY" }`.
+  - Always limited to the last 90 business dates, today included, and the 200 most recent matches. The scope is fixed in code and is not a toggle (INC-4471 / BOF-28).
+  - `q` is matched literally (`%` and `_` are not wildcards; leading and trailing spaces are part of the search text) and must be 2–60 characters and not only spaces, else `400 { "code": "INVALID_QUERY" }`.
 
 ### Transfers (internal book transfers; also used by boa-payments to post)
 - `POST /transfers` (201 Created) `{ "fromAccount": "104000123455", "toAccount": "104000123463", "amount": "250.00", "memo": "Rainy day", "idempotencyKey": "uuid" }`
