@@ -23,9 +23,9 @@ INSERT INTO funds_hold (account_number, amount, reason, placed_by, release_on, s
   ('104000123455', 100.00, 'CHK-DEP-HOLD', 'teller01', '2026-11-28', 'ACTIVE');
 
 INSERT INTO app_user (username, password_hash, role, cif, enabled) VALUES
-  ('dana.whitfield',   '2dbaa2bcba911b55e49a4313817c64fb', 'CUSTOMER', '100000001', TRUE),
-  ('marcus.oyelaran',  '2dbaa2bcba911b55e49a4313817c64fb', 'CUSTOMER', '100000002', TRUE),
-  ('priya.raghunath',  '2dbaa2bcba911b55e49a4313817c64fb', 'CUSTOMER', '100000003', TRUE),
-  ('teller01',         'b53756066001056089b855f7e2ef449b', 'TELLER',   NULL,        TRUE),
-  ('ops.batch',        '47f770775b80ddf1309ecd9c0bb5120a', 'OPS',      NULL,        TRUE),
-  ('svc.payments',     'eef37e9192035b6b58bc395b062b0161', 'OPS',      NULL,        TRUE);
+  ('dana.whitfield', '{bcrypt}$2a$10$2Y7Vye09Ofp.wk6WbYOLg.d5f7exhJmi.2XBaS87OVSthqmouyk0K', 'CUSTOMER', '100000001', TRUE),
+  ('marcus.oyelaran', '{bcrypt}$2a$10$45jdTxAZZLN/MOj9YOr/5O/uCUvbLgD9iiYBT0Kti2Rp3UzZMRf6y', 'CUSTOMER', '100000002', TRUE),
+  ('priya.raghunath', '{bcrypt}$2a$10$3yWbqqmfJWj8RWiZIeIEleptng.CjtuY9x8B0hhXmlU4wpq.nbABm', 'CUSTOMER', '100000003', TRUE),
+  ('teller01', '{bcrypt}$2a$10$MB2Uo29jt0kBcom9Y0.uaONYuMdk5x2wlL2Dx97rv8goc.dqAA2si', 'TELLER',   NULL,        TRUE),
+  ('ops.batch', '{bcrypt}$2a$10$iutjGobaPZqq23S4XE0qrOOv3iiPd24Uw8KL6IzHy0WP1HxlmMRvO', 'OPS',      NULL,        TRUE),
+  ('svc.payments', '{bcrypt}$2a$10$gWqD7l9L6TtHRD88BPh2yeEOyAIoSbo/cLsn9lxXEfXDsRUPzd.Su', 'OPS',      NULL,        TRUE);
