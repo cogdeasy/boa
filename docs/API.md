@@ -7,6 +7,8 @@ or log line.
 
 Authentication is HTTP Basic against the core-banking user store. Roles: `CUSTOMER` (own accounts only),
 `TELLER` (any account, holds, reversals), `OPS` (admin and batch endpoints).
+Role rules apply to every URL form of a route (trailing slash, `.json` suffix). Outside `/api/v1`, only
+core-banking `GET /health` (status only) is open without a login; any other unlisted path is refused.
 
 | service | port | base path |
 |---|---|---|
