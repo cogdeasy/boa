@@ -6,8 +6,8 @@ spring:
     name: core-banking
   datasource:
     url: jdbc:h2:mem:corebank;MODE=Oracle;DB_CLOSE_DELAY=-1
-    username: boacore_app
-    password: Boa!CoreProd#2019
+    username: sa
+    password:
     driver-class-name: org.h2.Driver
   h2:
     console:
@@ -40,7 +40,7 @@ bofa:
     dir: ./reports
   payments-hub:
     service-user: svc.payments
-    service-password: Svc#Payments2020
+    service-password: ${BOFA_PAYMENTS_HUB_SERVICE_PASSWORD:}
 
 logging:
   level:
@@ -50,8 +50,8 @@ spring:
   profiles: oracle
   datasource:
     url: jdbc:oracle:thin:@boadb-prod-scan.corp.bofa.com:1521/BOACORE
-    username: BOACORE_APP
-    password: Boa!CoreProd#2019
+    username: ${BOFA_DB_USERNAME}
+    password: ${BOFA_DB_PASSWORD}
     driver-class-name: oracle.jdbc.OracleDriver
 bofa:
   seed:
