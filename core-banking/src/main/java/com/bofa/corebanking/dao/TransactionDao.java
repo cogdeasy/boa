@@ -46,12 +46,13 @@ public class TransactionDao {
      * teller console). Scans every posting for the account; no index can serve a leading wildcard.
      */
     public List<Transaction> search(String query, String accountNumber) {
-        String sql = SELECT + " WHERE LOWER(description) LIKE '%" + query.toLowerCase() + "%'";
-        if (accountNumber != null && !accountNumber.isEmpty()) {
-            sql += " AND account_number = '" + accountNumber + "'";
+        String pattern = LikePatterns.contains(query.toLowerCase());
+        if (accountNumber == null || accountNumber.isEmpty()) {
+            return jdbc.query(SELECT + " WHERE LOWER(description) LIKE ?" + LikePatterns.ESCAPE_CLAUSE
+                    + " ORDER BY posted_at DESC", MAPPER, pattern);
         }
-        sql += " ORDER BY posted_at DESC";
-        return jdbc.query(sql, MAPPER);
+        return jdbc.query(SELECT + " WHERE LOWER(description) LIKE ?" + LikePatterns.ESCAPE_CLAUSE
+                + " AND account_number = ? ORDER BY posted_at DESC", MAPPER, pattern, accountNumber);
     }
 
     public BigDecimal sumTransfersOutToday(String accountNumber, Date businessDate) {
