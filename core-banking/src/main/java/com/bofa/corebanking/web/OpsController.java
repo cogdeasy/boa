@@ -9,20 +9,24 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-import javax.servlet.http.HttpServletRequest;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
-import java.io.ObjectInputStream;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -82,17 +86,32 @@ public class OpsController {
     }
 
     /**
-     * Replays a serialized posting batch captured by the legacy PSTG queue bridge after an outage.
-     * Body is the Java-serialized {@code List<Map<String,Object>>} written by the bridge.
+     * Replays a posting batch captured by the legacy PSTG queue bridge after an outage.
+     * Body is a JSON array of posting objects; Java-serialized bodies are not accepted.
      */
-    @RequestMapping(value = "/postings/replay", method = RequestMethod.POST, consumes = "application/x-java-serialized-object")
-    public Map<String, Object> replay(HttpServletRequest request) throws Exception {
-        ObjectInputStream in = new ObjectInputStream(request.getInputStream());
-        Object batch = in.readObject();
-        int size = batch instanceof List ? ((List<?>) batch).size() : 0;
+    @RequestMapping(value = "/postings/replay", method = RequestMethod.POST)
+    public Map<String, Object> replay(@RequestBody List<Map<String, Object>> batch) {
+        int size = batch.size();
         log.info("Replayed posting batch of {} entries", size);
         Map<String, Object> body = new HashMap<String, Object>();
         body.put("replayed", size);
         return body;
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<Map<String, Object>> unsupportedMediaType() {
+        return error(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "UNSUPPORTED_MEDIA_TYPE", "Content type must be application/json");
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Map<String, Object>> unreadableBody() {
+        return error(HttpStatus.BAD_REQUEST, "BAD_REQUEST", "Request body must be a JSON array of posting objects");
+    }
+
+    private static ResponseEntity<Map<String, Object>> error(HttpStatus status, String code, String message) {
+        Map<String, Object> body = new LinkedHashMap<String, Object>();
+        body.put("code", code);
+        body.put("message", message);
+        return ResponseEntity.status(status).body(body);
     }
 }
