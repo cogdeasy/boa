@@ -18,16 +18,25 @@ spring:
     time-zone: America/New_York
     serialization:
       write-dates-as-timestamps: false
-  http:
+  servlet:
     multipart:
       max-file-size: 20MB
+  mvc:
+    pathmatch:
+      # springfox 2.x only understands Ant-style handler mappings
+      matching-strategy: ant_path_matcher
 
 management:
-  security:
-    enabled: false
-
-endpoints:
-  sensitive: false
+  endpoints:
+    web:
+      # keep the probe and collector URLs at /health, /info and /metrics
+      base-path: /
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      # monitors read the db and diskSpace components, as they did on Boot 1.5
+      show-details: always
 
 bofa:
   seed:
@@ -47,7 +56,9 @@ logging:
     com.bofa: INFO
 ---
 spring:
-  profiles: oracle
+  config:
+    activate:
+      on-profile: oracle
   datasource:
     url: jdbc:oracle:thin:@boadb-prod-scan.corp.bofa.com:1521/BOACORE
     username: BOACORE_APP
