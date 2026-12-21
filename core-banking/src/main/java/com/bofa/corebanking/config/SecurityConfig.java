@@ -1,16 +1,19 @@
 package com.bofa.corebanking.config;
 
-import com.bofa.common.crypto.LegacyTokenCipher;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.authentication.builders.AuthenticationManagerBuilder;
 import org.springframework.security.config.annotation.method.configuration.EnableGlobalMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configuration.WebSecurityConfigurerAdapter;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.jdbc.JdbcDaoImpl;
 
 import javax.sql.DataSource;
 
@@ -24,11 +27,15 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
 
     @Override
     protected void configure(AuthenticationManagerBuilder auth) throws Exception {
-        auth.jdbcAuthentication()
-                .dataSource(dataSource)
-                .usersByUsernameQuery("SELECT username, password_hash, enabled FROM app_user WHERE username = ?")
-                .authoritiesByUsernameQuery("SELECT username, 'ROLE_' || role FROM app_user WHERE username = ?")
-                .passwordEncoder(new LegacyMd5PasswordEncoder());
+        JdbcDaoImpl users = new JdbcDaoImpl();
+        users.setDataSource(dataSource);
+        users.setUsersByUsernameQuery("SELECT username, password_hash, enabled FROM app_user WHERE username = ?");
+        users.setAuthoritiesByUsernameQuery("SELECT username, 'ROLE_' || role FROM app_user WHERE username = ?");
+
+        RehashingAuthenticationProvider provider =
+                new RehashingAuthenticationProvider(new JdbcTemplate(dataSource), new MigratingPasswordEncoder());
+        provider.setUserDetailsService(users);
+        auth.authenticationProvider(provider);
     }
 
     @Override
@@ -48,16 +55,26 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
                 .httpBasic().realmName("bofa");
     }
 
-    /** Teller and online-banking credentials are stored as unsalted MD5 (migrated from the 2009 IAM store). */
-    static class LegacyMd5PasswordEncoder implements PasswordEncoder {
-        @Override
-        public String encode(CharSequence raw) {
-            return LegacyTokenCipher.hashPassword(raw.toString());
+    /** Verifies the login, then replaces a legacy MD5 hash with BCrypt while the raw password is in hand. */
+    static class RehashingAuthenticationProvider extends DaoAuthenticationProvider {
+
+        private final JdbcTemplate jdbc;
+        private final MigratingPasswordEncoder encoder;
+
+        RehashingAuthenticationProvider(JdbcTemplate jdbc, MigratingPasswordEncoder encoder) {
+            this.jdbc = jdbc;
+            this.encoder = encoder;
+            setPasswordEncoder(encoder);
         }
 
         @Override
-        public boolean matches(CharSequence raw, String encoded) {
-            return encode(raw).equals(encoded);
+        protected void additionalAuthenticationChecks(UserDetails user, UsernamePasswordAuthenticationToken token) {
+            super.additionalAuthenticationChecks(user, token);
+            String stored = user.getPassword();
+            if (encoder.needsUpgrade(stored)) {
+                jdbc.update("UPDATE app_user SET password_hash = ? WHERE username = ? AND password_hash = ?",
+                        encoder.encode(token.getCredentials().toString()), user.getUsername(), stored);
+            }
         }
     }
 }
