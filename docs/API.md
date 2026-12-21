@@ -96,3 +96,5 @@ Payments posts money movement through core-banking `POST /transfers` (to the GL-
 ## statements-service (`:8082/api/v1/statements`)
 - `GET /{accountNumber}?month=2026-10` → `{ "accountNumber", "period", "openingBalance", "closingBalance", "lines": [Transaction] }`
 - `GET /{accountNumber}/pdf?month=2026-10` → `application/pdf`
+- `504 { "code": "UPSTREAM_TIMEOUT", "message" }` when core-banking does not connect within
+  `bofa.core-banking.connect-timeout-ms` (2000) or answer within `bofa.core-banking.read-timeout-ms` (5000).
