@@ -13,10 +13,14 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.regex.Pattern;
 
 @RestController
 @RequestMapping("/api/v1/customers")
 public class CustomerController {
+
+    /** Surnames: letters, spaces, hyphens and apostrophes, at most 64 characters. */
+    private static final Pattern LAST_NAME = Pattern.compile("[\\p{L} '\u2019-]{0,64}");
 
     private final AccountService accountService;
     private final CurrentUser currentUser;
@@ -30,6 +34,10 @@ public class CustomerController {
     @RequestMapping(method = RequestMethod.GET)
     @PreAuthorize("hasAnyRole('TELLER','OPS')")
     public List<Customer> search(@RequestParam("lastName") String lastName) {
+        if (!LAST_NAME.matcher(lastName).matches()) {
+            throw new BankingException("INVALID_LAST_NAME", 400,
+                    "lastName may contain only letters, spaces, hyphens and apostrophes, up to 64 characters");
+        }
         return accountService.findCustomersByLastName(lastName);
     }
 

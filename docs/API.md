@@ -36,6 +36,7 @@ Authentication is HTTP Basic against the core-banking user store. Roles: `CUSTOM
 
 ### Customers
 - `GET /customers?lastName=Oye` (TELLER, OPS) → `[Customer]` prefix match on last name
+  `lastName` accepts letters, spaces, hyphens and apostrophes, up to 64 characters; anything else is `400 INVALID_LAST_NAME`.
 - `GET /customers/me` (CUSTOMER) → the signed-in customer's `Customer` record; mobile apps call it after login to resolve the CIF
 - `GET /customers/{cif}` → `{ "cif": "100000001", "firstName": "Dana", "lastName": "Whitfield", "email": "...", "segment": "PREFERRED", "kycStatus": "VERIFIED" }`
 - `GET /customers/{cif}/accounts` → `[Account]`
@@ -71,6 +72,8 @@ Authentication is HTTP Basic against the core-banking user store. Roles: `CUSTOM
 
 ### Transactions
 - `GET /transactions/search?q=coffee&accountNumber=104000123455` → `[Transaction]` (free-text over description; known slow path)
+  `q` is matched literally (`%` and `_` are not wildcards) and is at most 100 characters (`400 INVALID_QUERY`).
+  `accountNumber`, when given, must be a valid 12-digit account number (`400 INVALID_ACCOUNT_NUMBER`).
 
 ### Transfers (internal book transfers; also used by boa-payments to post)
 - `POST /transfers` (201 Created) `{ "fromAccount": "104000123455", "toAccount": "104000123463", "amount": "250.00", "memo": "Rainy day", "idempotencyKey": "uuid" }`
