@@ -85,6 +85,9 @@ Authentication is HTTP Basic against the core-banking user store. Roles: `CUSTOM
 
 ### Ops
 - `GET /ops/health/slo` (OPS) → per-endpoint p95 latency and error rate for the last 15 minutes.
+- `POST /ops/postings/replay` (OPS) `[ { ...posting }, ... ]` → `200 { "replayed": 2 }`. Body is a JSON array of
+  posting objects (`Content-Type: application/json`). `application/x-java-serialized-object` is no longer accepted:
+  any other content type → `415 UNSUPPORTED_MEDIA_TYPE`, a body that is not a JSON array of objects → `400 BAD_REQUEST`.
 
 ## boa-payments (`:8081/api/v1/payments`)
 - `GET /payees?cif=100000001` → `[ { "payeeId": "PY-1001", "name": "Con Edison", "category": "UTILITY", "accountRef": "****7781" } ]`
