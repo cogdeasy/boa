@@ -45,7 +45,14 @@ public class EndOfDayJob {
     @Scheduled(cron = "${bofa.eod.cron:0 0 20 * * MON-FRI}", zone = "America/New_York")
     @Transactional
     public void run() {
-        Date businessDate = BankDates.businessDate(new Date());
+        run(new Date());
+    }
+
+    @Transactional
+    public void run(Date asOf) {
+        // The run closes the day that is ending. BankDates.businessDate is for postings and rolls to
+        // the next day from the 20:00 ET cut-off, which is exactly when this job fires.
+        Date businessDate = BankDates.parseDate(BankDates.formatDate(asOf));
         log.info("EOD start businessDate={}", BankDates.formatDate(businessDate));
         int released = holdDao.releaseExpired(businessDate);
         int accrued = 0;
