@@ -26,19 +26,29 @@ public class TransactionDao {
         this.jdbc = jdbc;
     }
 
-    /** Largest page a client may request from the activity endpoint. */
-    private static final int MAX_PAGE_SIZE = 100;
-
-    public List<Transaction> findByAccount(String accountNumber, Date from, Date to, int page, int size) {
-        return jdbc.query(SELECT + " WHERE account_number = ? AND business_date BETWEEN ? AND ? "
+    /** One page of the account's postings in the range, limited to postings up to {@code asOfId}. */
+    public List<Transaction> findByAccount(String accountNumber, Date from, Date to, long asOfId, int page, int size) {
+        return jdbc.query(SELECT + " WHERE account_number = ? AND business_date BETWEEN ? AND ? AND id <= ? "
                         + "ORDER BY posted_at DESC, id DESC LIMIT ? OFFSET ?",
-                MAPPER, accountNumber, new java.sql.Date(from.getTime()), new java.sql.Date(to.getTime()),
-                Math.min(size, MAX_PAGE_SIZE), page * size);
+                MAPPER, accountNumber, new java.sql.Date(from.getTime()), new java.sql.Date(to.getTime()), asOfId,
+                size, (long) page * size);
     }
 
-    public long countByAccount(String accountNumber, Date from, Date to) {
-        return jdbc.queryForObject("SELECT COUNT(*) FROM txn WHERE account_number = ? AND business_date BETWEEN ? AND ?",
-                Long.class, accountNumber, new java.sql.Date(from.getTime()), new java.sql.Date(to.getTime()));
+    public long countByAccount(String accountNumber, Date from, Date to, long asOfId) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM txn WHERE account_number = ? AND business_date BETWEEN ? AND ? AND id <= ?",
+                Long.class, accountNumber, new java.sql.Date(from.getTime()), new java.sql.Date(to.getTime()), asOfId);
+    }
+
+    /** Id of the account's newest posting, 0 when it has none. Posting ids only grow, so this fixes a posting set. */
+    public long latestId(String accountNumber) {
+        return jdbc.queryForObject("SELECT COALESCE(MAX(id), 0) FROM txn WHERE account_number = ?", Long.class, accountNumber);
+    }
+
+    /** Ledger balance as it stood after posting {@code asOfId}: the current balance less every later posting. */
+    public BigDecimal ledgerBalanceAsOf(String accountNumber, long asOfId) {
+        return jdbc.queryForObject("SELECT a.ledger_balance - COALESCE((SELECT SUM(t.amount) FROM txn t "
+                        + "WHERE t.account_number = a.account_number AND t.id > ?), 0) FROM account a WHERE a.account_number = ?",
+                BigDecimal.class, asOfId, accountNumber);
     }
 
     /**

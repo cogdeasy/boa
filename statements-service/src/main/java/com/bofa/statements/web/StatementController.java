@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
+import java.util.Calendar;
 import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -22,8 +23,6 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/v1/statements")
 public class StatementController {
-
-    private static final int STATEMENT_CYCLE_DAYS = 30;
 
     private final CoreBankingClient coreBanking;
     private final StatementPdfRenderer renderer;
@@ -51,16 +50,23 @@ public class StatementController {
 
     private Map<String, Object> build(String accountNumber, String month) {
         Date from = BankDates.parseDate(month + "-01");
-        Date to = BankDates.addDays(from, STATEMENT_CYCLE_DAYS - 1);
+        Calendar cal = Calendar.getInstance(BankDates.BANK_TZ);
+        cal.setTime(from);
+        cal.add(Calendar.MONTH, 1);
+        Date to = BankDates.addDays(cal.getTime(), -1);
 
         Map<String, Object> account = coreBanking.getAccount(accountNumber);
-        List<Map<String, Object>> lines = coreBanking.getTransactions(accountNumber, from, to);
+        // The closing balance comes with the postings, not from the account read: a posting made in
+        // between would otherwise be in one and not the other.
+        CoreBankingClient.PostingSnapshot snapshot = coreBanking.getTransactions(accountNumber, from, to);
+        List<Map<String, Object>> lines = snapshot.getPostings();
 
-        BigDecimal closing = new BigDecimal(String.valueOf(account.get("ledgerBalance")));
-        BigDecimal movement = BigDecimal.ZERO;
-        for (Map<String, Object> line : lines) {
-            movement = movement.add(new BigDecimal(String.valueOf(line.get("amount"))));
-        }
+        // The snapshot balance is the balance now; take off what was posted after the period, read from
+        // the same posting set, to get the balance at the end of the period.
+        List<Map<String, Object>> postedSince = coreBanking
+                .getTransactions(accountNumber, BankDates.addDays(to, 1), null, snapshot.getAsOfId()).getPostings();
+        BigDecimal closing = new BigDecimal(snapshot.getLedgerBalance()).subtract(sum(postedSince));
+        BigDecimal movement = sum(lines);
 
         Map<String, Object> statement = new LinkedHashMap<String, Object>();
         statement.put("accountNumber", accountNumber);
@@ -71,5 +77,13 @@ public class StatementController {
         statement.put("closingBalance", closing.toPlainString());
         statement.put("lines", lines);
         return statement;
+    }
+
+    private static BigDecimal sum(List<Map<String, Object>> postings) {
+        BigDecimal total = BigDecimal.ZERO;
+        for (Map<String, Object> posting : postings) {
+            total = total.add(new BigDecimal(String.valueOf(posting.get("amount"))));
+        }
+        return total;
     }
 }
