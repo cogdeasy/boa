@@ -16,6 +16,7 @@ import org.springframework.test.context.junit4.SpringRunner;
 import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 
 @RunWith(SpringRunner.class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -57,6 +58,32 @@ public class TransferApiTest {
         String body = "{\"fromAccount\":\"" + from + "\",\"toAccount\":\"" + to + "\",\"amount\":\"" + amount + "\"}";
         return rest.withBasicAuth("dana.whitfield", "Welcome1!")
                 .postForEntity("/api/v1/transfers", new HttpEntity<String>(body, headers), Map.class);
+    }
+
+    @Test
+    public void customerCannotReadAnotherCustomersTransfer() {
+        String transferId = (String) transfer("104000123455", "104000123463", "5.00").getBody().get("transferId");
+
+        ResponseEntity<Map> other = rest.withBasicAuth("marcus.oyelaran", "Welcome1!")
+                .getForEntity("/api/v1/transfers/" + transferId, Map.class);
+        assertEquals(HttpStatus.FORBIDDEN, other.getStatusCode());
+        assertEquals("FORBIDDEN", other.getBody().get("code"));
+        assertNull(other.getBody().get("fromAccount"));
+        assertNull(other.getBody().get("memo"));
+    }
+
+    @Test
+    public void customerAndTellerCanReadTransfer() {
+        String transferId = (String) transfer("104000123455", "104000123463", "5.00").getBody().get("transferId");
+
+        ResponseEntity<Map> owner = rest.withBasicAuth("dana.whitfield", "Welcome1!")
+                .getForEntity("/api/v1/transfers/" + transferId, Map.class);
+        assertEquals(HttpStatus.OK, owner.getStatusCode());
+        assertEquals("104000123455", owner.getBody().get("fromAccount"));
+
+        ResponseEntity<Map> teller = rest.withBasicAuth("teller01", "Teller#2019")
+                .getForEntity("/api/v1/transfers/" + transferId, Map.class);
+        assertEquals(HttpStatus.OK, teller.getStatusCode());
     }
 
     @Test

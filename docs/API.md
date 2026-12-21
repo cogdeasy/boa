@@ -81,7 +81,8 @@ Authentication is HTTP Basic against the core-banking user store. Roles: `CUSTOM
     Customer-initiated transfers are also checked against the source account's daily transfer limit (`422 LIMIT_EXCEEDED`).
   - A destination product with no `product_limit` row fails closed: `422 PRODUCT_LIMIT_NOT_CONFIGURED`.
   - Card payment example: `{ "fromAccount": "104000123463", "toAccount": "440000528719", "amount": "250.00" }` → `201`.
-- `GET /transfers/{transferId}` → transfer record.
+- `GET /transfers/{transferId}` → transfer record. A `CUSTOMER` may read only transfers where they own the source or
+  destination account; any other transfer returns `403 { "code": "FORBIDDEN" }`. `TELLER` and `OPS` may read any transfer.
 
 ### Ops
 - `GET /ops/health/slo` (OPS) → per-endpoint p95 latency and error rate for the last 15 minutes.
