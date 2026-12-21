@@ -44,11 +44,20 @@ public class TransactionDao {
         return jdbc.queryForObject("SELECT COALESCE(MAX(id), 0) FROM txn WHERE account_number = ?", Long.class, accountNumber);
     }
 
-    /** Ledger balance as it stood after posting {@code asOfId}: the current balance less every later posting. */
+    /**
+     * Ledger balance as it stood after posting {@code asOfId}: the running balance recorded on the
+     * account's newest posting up to that id. An account with no posting that old has only later
+     * postings, so its balance then is the current balance less all of them.
+     */
     public BigDecimal ledgerBalanceAsOf(String accountNumber, long asOfId) {
+        List<BigDecimal> recorded = jdbc.queryForList("SELECT running_balance FROM txn WHERE id = "
+                        + "(SELECT MAX(id) FROM txn WHERE account_number = ? AND id <= ?)", BigDecimal.class, accountNumber, asOfId);
+        if (!recorded.isEmpty()) {
+            return recorded.get(0);
+        }
         return jdbc.queryForObject("SELECT a.ledger_balance - COALESCE((SELECT SUM(t.amount) FROM txn t "
-                        + "WHERE t.account_number = a.account_number AND t.id > ?), 0) FROM account a WHERE a.account_number = ?",
-                BigDecimal.class, asOfId, accountNumber);
+                        + "WHERE t.account_number = a.account_number), 0) FROM account a WHERE a.account_number = ?",
+                BigDecimal.class, accountNumber);
     }
 
     /**
