@@ -28,4 +28,4 @@ INSERT INTO app_user (username, password_hash, role, cif, enabled) VALUES
   ('priya.raghunath',  '2dbaa2bcba911b55e49a4313817c64fb', 'CUSTOMER', '100000003', TRUE),
   ('teller01',         'b53756066001056089b855f7e2ef449b', 'TELLER',   NULL,        TRUE),
   ('ops.batch',        '47f770775b80ddf1309ecd9c0bb5120a', 'OPS',      NULL,        TRUE),
-  ('svc.payments',     'eef37e9192035b6b58bc395b062b0161', 'OPS',      NULL,        TRUE);
+  ('svc.payments',     'fd16580f0b481da656f17d0c8e1298d0', 'OPS',      NULL,        TRUE);
