@@ -33,8 +33,8 @@ public class CustomerDao {
 
     /** Branch look-up by surname, used by the teller console "Find customer" screen. */
     public List<Customer> searchByLastName(String lastName) {
-        String sql = SELECT + " WHERE UPPER(last_name) LIKE UPPER('" + lastName + "%') ORDER BY last_name, first_name";
-        return jdbc.query(sql, MAPPER);
+        String sql = SELECT + " WHERE UPPER(last_name) LIKE UPPER(?) ORDER BY last_name, first_name";
+        return jdbc.query(sql, MAPPER, lastName + "%");
     }
 
     private static final RowMapper<Customer> MAPPER = new RowMapper<Customer>() {
