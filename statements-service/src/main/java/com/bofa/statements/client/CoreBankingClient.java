@@ -7,8 +7,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -23,9 +25,12 @@ import java.util.Map;
 @Component
 public class CoreBankingClient {
 
+    /** Marker returned by {@link #resolveCaller} for staff users, who have no CIF. */
+    public static final String STAFF = "STAFF";
+
     private static final Logger log = LoggerFactory.getLogger(CoreBankingClient.class);
 
-    private final RestTemplate restTemplate = new RestTemplate();
+    final RestTemplate restTemplate = new RestTemplate();
 
     @Value("${bofa.core-banking.base-url:http://localhost:8080/api/v1}")
     private String baseUrl;
@@ -40,10 +45,34 @@ public class CoreBankingClient {
 
     @PostConstruct
     void init() {
-        headers = new HttpHeaders();
+        headers = basicAuth(username, password);
+    }
+
+    private static HttpHeaders basicAuth(String user, String pass) {
+        HttpHeaders h = new HttpHeaders();
         String basic = org.apache.commons.codec.binary.Base64.encodeBase64String(
-                (username + ":" + password).getBytes(StandardCharsets.UTF_8));
-        headers.set(HttpHeaders.AUTHORIZATION, "Basic " + basic);
+                (user + ":" + pass).getBytes(StandardCharsets.UTF_8));
+        h.set(HttpHeaders.AUTHORIZATION, "Basic " + basic);
+        return h;
+    }
+
+    /**
+     * Checks the caller's own credentials against core-banking.
+     *
+     * @return the CIF for an online-banking customer, {@link #STAFF} for a staff user,
+     *         or null when core-banking rejects the credentials
+     */
+    @SuppressWarnings("unchecked")
+    public String resolveCaller(String callerUsername, String callerPassword) {
+        try {
+            ResponseEntity<Map> response = restTemplate.exchange(baseUrl + "/customers/me", HttpMethod.GET,
+                    new HttpEntity<Void>(basicAuth(callerUsername, callerPassword)), Map.class);
+            Object cif = response.getBody() == null ? null : response.getBody().get("cif");
+            return cif == null ? null : String.valueOf(cif);
+        } catch (HttpClientErrorException e) {
+            // 403 = signed in but not a CUSTOMER (teller, ops); anything else = not signed in
+            return e.getStatusCode() == HttpStatus.FORBIDDEN ? STAFF : null;
+        }
     }
 
     @SuppressWarnings("unchecked")
