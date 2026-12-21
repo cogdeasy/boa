@@ -39,11 +39,17 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
                 .sessionManagement().sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 .and()
                 .authorizeRequests()
-                .antMatchers("/h2-console/**", "/swagger-ui.html", "/swagger-resources/**", "/v2/api-docs", "/webjars/**").permitAll()
+                .antMatchers("/h2-console/**").permitAll()
+                .antMatchers("/swagger-ui.html", "/swagger-resources/**", "/v2/api-docs", "/webjars/**").hasAnyRole("TELLER", "OPS")
                 .antMatchers("/health", "/info", "/metrics", "/env", "/trace", "/dump").permitAll()
+                // the other forms Actuator serves the probe and collector endpoints under
+                .antMatchers("/health.json", "/health/", "/info.json", "/info/", "/metrics.json", "/metrics/**").permitAll()
                 .antMatchers("/api/v1/ops/**").hasRole("OPS")
                 .antMatchers(HttpMethod.POST, "/api/v1/accounts/*/holds").hasRole("TELLER")
                 .antMatchers("/api/v1/**").authenticated()
+                // Deny by default: any path not listed above (including other spellings Spring MVC
+                // routes to the Swagger handlers, such as /v2/api-docs.json) is staff-only.
+                .anyRequest().hasAnyRole("TELLER", "OPS")
                 .and()
                 .httpBasic().realmName("bofa");
     }

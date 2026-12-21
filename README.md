@@ -35,7 +35,7 @@ curl -u 'dana.whitfield:Welcome1!' http://localhost:8080/api/v1/customers/100000
 curl -u 'ops.batch:Ops#Batch1'     http://localhost:8080/api/v1/ops/health/slo
 ```
 
-Swagger UI: http://localhost:8080/swagger-ui.html
+Swagger UI: http://localhost:8080/swagger-ui.html (staff login required: TELLER or OPS, e.g. `teller01`)
 
 ## Operations
 
