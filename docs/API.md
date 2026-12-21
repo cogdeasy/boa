@@ -41,6 +41,9 @@ Authentication is HTTP Basic against the core-banking user store. Roles: `CUSTOM
 - `GET /customers/{cif}/accounts` → `[Account]`
 
 ### Accounts
+A `CUSTOMER` reads only accounts held by their own CIF. Any other account number, including unknown numbers and
+`GL-*` accounts, returns `403 { "code": "FORBIDDEN", "message": "Not your account" }` on the account, transactions
+and transaction-search routes. `TELLER` and `OPS` read any account (`404 ACCOUNT_NOT_FOUND` for an unknown number).
 - `GET /accounts/{accountNumber}` → `Account`
   ```json
   { "accountNumber": "104000123455", "maskedNumber": "********3455", "cif": "100000001",
@@ -71,6 +74,8 @@ Authentication is HTTP Basic against the core-banking user store. Roles: `CUSTOM
 
 ### Transactions
 - `GET /transactions/search?q=coffee&accountNumber=104000123455` → `[Transaction]` (free-text over description; known slow path)
+  `accountNumber` is required for a `CUSTOMER` (`400 { "code": "VALIDATION", "message": "accountNumber is required" }` without it)
+  and must be one of their own accounts (`403 FORBIDDEN` otherwise). `TELLER` and `OPS` may omit it to search every account.
 
 ### Transfers (internal book transfers; also used by boa-payments to post)
 - `POST /transfers` (201 Created) `{ "fromAccount": "104000123455", "toAccount": "104000123463", "amount": "250.00", "memo": "Rainy day", "idempotencyKey": "uuid" }`
@@ -81,7 +86,8 @@ Authentication is HTTP Basic against the core-banking user store. Roles: `CUSTOM
     Customer-initiated transfers are also checked against the source account's daily transfer limit (`422 LIMIT_EXCEEDED`).
   - A destination product with no `product_limit` row fails closed: `422 PRODUCT_LIMIT_NOT_CONFIGURED`.
   - Card payment example: `{ "fromAccount": "104000123463", "toAccount": "440000528719", "amount": "250.00" }` → `201`.
-- `GET /transfers/{transferId}` → transfer record.
+- `GET /transfers/{transferId}` → transfer record. A `CUSTOMER` reads a transfer only when their CIF holds its `fromAccount` or
+  `toAccount`; any other transfer returns `404 TRANSFER_NOT_FOUND`, the same as an unknown ID. `TELLER` and `OPS` read any transfer.
 
 ### Ops
 - `GET /ops/health/slo` (OPS) → per-endpoint p95 latency and error rate for the last 15 minutes.

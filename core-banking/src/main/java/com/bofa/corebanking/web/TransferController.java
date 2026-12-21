@@ -22,12 +22,15 @@ public class TransferController {
     private final TransferService transferService;
     private final AccountService accountService;
     private final CurrentUser currentUser;
+    private final AccountAccess accountAccess;
 
     @Autowired
-    public TransferController(TransferService transferService, AccountService accountService, CurrentUser currentUser) {
+    public TransferController(TransferService transferService, AccountService accountService, CurrentUser currentUser,
+                              AccountAccess accountAccess) {
         this.transferService = transferService;
         this.accountService = accountService;
         this.currentUser = currentUser;
+        this.accountAccess = accountAccess;
     }
 
     @RequestMapping(method = RequestMethod.POST)
@@ -45,7 +48,12 @@ public class TransferController {
 
     @RequestMapping(value = "/{transferId}", method = RequestMethod.GET)
     public Transfer get(@PathVariable String transferId) {
-        return transferService.get(transferId);
+        Transfer transfer = transferService.get(transferId);
+        if (!accountAccess.canRead(transfer.getFromAccount()) && !accountAccess.canRead(transfer.getToAccount())) {
+            // same answer as an unknown ID, so customers cannot enumerate transfer IDs
+            throw new BankingException("TRANSFER_NOT_FOUND", 404, "Transfer " + transferId + " not found");
+        }
+        return transfer;
     }
 
     public static class TransferRequest {
