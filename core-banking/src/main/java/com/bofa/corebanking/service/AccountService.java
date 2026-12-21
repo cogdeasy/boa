@@ -94,7 +94,7 @@ public class AccountService {
             throw new BankingException("INVALID_RELEASE_DATE", 400,
                     "releaseOn must not be earlier than the business date " + BankDates.formatDate(businessDate));
         }
-        long id = holdDao.insert(accountNumber, amount, reason, teller, releaseOn);
+        long id = holdDao.insert(accountNumber, amount, reason.trim().toUpperCase(), teller, releaseOn);
         AuditLogger.record("AUD-HOLD-PLACED", teller, "account=" + accountNumber + " amount=" + amount + " reason=" + reason);
         return id;
     }
