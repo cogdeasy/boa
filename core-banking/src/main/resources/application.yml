@@ -9,11 +9,6 @@ spring:
     username: boacore_app
     password: Boa!CoreProd#2019
     driver-class-name: org.h2.Driver
-  h2:
-    console:
-      enabled: true
-      settings:
-        web-allow-others: true
   jackson:
     time-zone: America/New_York
     serialization:
@@ -24,10 +19,11 @@ spring:
 
 management:
   security:
-    enabled: false
+    roles: OPS
 
 endpoints:
-  sensitive: false
+  heapdump:
+    enabled: false
 
 bofa:
   seed:
@@ -56,3 +52,12 @@ spring:
 bofa:
   seed:
     enabled: false
+---
+# Developer workstation only: H2 web console on localhost, behind an OPS login.
+spring:
+  profiles: local
+  h2:
+    console:
+      enabled: true
+      settings:
+        web-allow-others: false

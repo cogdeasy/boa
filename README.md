@@ -27,6 +27,8 @@ java -jar statements-service/target/statements-service-*.jar   # http://localhos
 The default profile runs on an in-memory H2 database (Oracle compatibility mode), loads the
 reference customers from `data.sql` and generates roughly six years of posting history.
 `-Dspring.profiles.active=oracle` targets the production database.
+`-Dspring.profiles.active=local` adds the H2 web console at `/h2-console` (localhost only, OPS login);
+it is off in every other profile.
 
 Quick check:
 
@@ -43,6 +45,9 @@ Swagger UI: http://localhost:8080/swagger-ui.html
   holds and accrues savings interest. Ops can trigger it with `POST /api/v1/ops/eod/run`.
 - `/api/v1/ops/health/slo` reports rolling 15-minute p50/p95 latency and error rate per endpoint.
   Targets: p95 < 300 ms and error rate < 0.5 % for all customer-facing endpoints.
+- `/health` is the only unauthenticated management endpoint (status only). The other Actuator endpoints
+  (`/metrics`, `/env`, `/trace`, `/dump`, `/loggers`, ...) need an OPS login; `/heapdump` is disabled.
+  Any path without an explicit rule in `SecurityConfig` is denied.
 - Production log extracts used for incident reviews are kept in `ops/log-samples/`.
 
 ## Glossary

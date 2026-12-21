@@ -5,6 +5,7 @@ import com.bofa.corebanking.domain.Account;
 import com.bofa.corebanking.service.AccountService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -49,6 +50,7 @@ public class AccountController {
 
     @RequestMapping(value = "/{accountNumber}/holds", method = RequestMethod.POST)
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasRole('TELLER')")
     public Map<String, Object> placeHold(@PathVariable String accountNumber, @RequestBody HoldRequest request) {
         long id = accountService.placeHold(accountNumber, new BigDecimal(request.amount), request.reason,
                 BankDates.parseDate(request.releaseOn), currentUser.username());
