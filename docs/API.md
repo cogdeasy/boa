@@ -50,7 +50,7 @@ Authentication is HTTP Basic against the core-banking user store. Roles: `CUSTOM
   ```
 - `GET /accounts/{accountNumber}/transactions?from=yyyy-MM-dd&to=yyyy-MM-dd&page=0&size=50` → `{ "content": [Transaction], "page": 0, "size": 50, "total": 812, "asOfId": 99812, "ledgerBalanceAsOf": "4812.33" }`
   - `size` is 1–500 and `page` is 0 or more, else `400 { "code": "INVALID_PAGE" }`. Sizes above 100 used to be cut to 100 without notice.
-  - `asOfId` is the id of the account's newest posting when the page was read, and `ledgerBalanceAsOf` the ledger balance after that posting (its `runningBalance`).
+  - `asOfId` is the id of the account's newest posting when the page was read, and `ledgerBalanceAsOf` the ledger balance after that posting.
     To read several pages as one consistent set, send the first response's `asOfId` back as `&asOfId=` on every later page:
     postings made in between are then left out of `content`, `total` and `ledgerBalanceAsOf`. statements-service reads statements this way.
   ```json

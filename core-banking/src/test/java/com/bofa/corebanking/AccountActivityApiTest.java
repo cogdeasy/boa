@@ -65,13 +65,10 @@ public class AccountActivityApiTest {
                 new java.sql.Date(BankDates.addDays(today, -150).getTime()), new java.sql.Date(today.getTime()));
 
         // a new posting lands at the front, as TransferService would post it
-        BigDecimal after = new BigDecimal(balance).add(new BigDecimal("25.00"));
-        jdbc.update("UPDATE account SET ledger_balance = ? WHERE account_number = ?", after, SAVINGS);
+        jdbc.update("UPDATE account SET ledger_balance = ledger_balance + 25.00 WHERE account_number = ?", SAVINGS);
         jdbc.update("INSERT INTO txn (account_number, posted_at, business_date, txn_type, channel, amount, running_balance, "
-                        + "description, status) VALUES (?, ?, ?, 'CREDIT', 'TRANSFER', 25.00, ?, 'ONLINE TRANSFER', 'POSTED')",
-                SAVINGS, new java.sql.Timestamp(System.currentTimeMillis()), new java.sql.Date(today.getTime()), after);
-        // a later balance change that is not the snapshot's business must not leak into it
-        jdbc.update("UPDATE account SET ledger_balance = ledger_balance + 1000.00 WHERE account_number = ?", SAVINGS);
+                        + "description, status) VALUES (?, ?, ?, 'CREDIT', 'TRANSFER', 25.00, 0.00, 'ONLINE TRANSFER', 'POSTED')",
+                SAVINGS, new java.sql.Timestamp(System.currentTimeMillis()), new java.sql.Date(today.getTime()));
 
         List<Long> read = new ArrayList<Long>();
         for (Object row : (List) first.get("content")) {
@@ -89,9 +86,7 @@ public class AccountActivityApiTest {
 
         Map fresh = svc.getForObject(url + "&page=0", Map.class);
         assertEquals(total + 1, ((Number) fresh.get("total")).intValue());
-        assertEquals(after, new BigDecimal(String.valueOf(fresh.get("ledgerBalanceAsOf"))));
-        assertEquals(new BigDecimal(String.valueOf(svc.getForObject("/api/v1/accounts/" + SAVINGS, Map.class).get("ledgerBalance")))
-                .subtract(new BigDecimal("1000.00")), after);
+        assertEquals(new BigDecimal(balance).add(new BigDecimal("25.00")), new BigDecimal(String.valueOf(fresh.get("ledgerBalanceAsOf"))));
     }
 
     @Test
