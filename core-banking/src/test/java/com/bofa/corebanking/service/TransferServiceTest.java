@@ -13,7 +13,7 @@ import java.math.BigDecimal;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.fail;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verifyZeroInteractions;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 public class TransferServiceTest {
@@ -35,7 +35,7 @@ public class TransferServiceTest {
             assertEquals("PRODUCT_LIMIT_NOT_CONFIGURED", e.getCode());
             assertEquals(422, e.getHttpStatus());
         }
-        verifyZeroInteractions(transfers);
+        verifyNoInteractions(transfers);
     }
 
     private static Account account(String number, String product) {
