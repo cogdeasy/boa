@@ -68,6 +68,7 @@ Authentication is HTTP Basic against the core-banking user store. Roles: `CUSTOM
 
   `GL-*` destinations are internal postings and have no per-transfer limit. Any other product without a row is refused.
 - `POST /accounts/{accountNumber}/holds` (TELLER) `{ "amount": "100.00", "reason": "CHK-DEP-HOLD", "releaseOn": "2026-11-28" }` → `201 { "holdId": 51, ... }`
+  `releaseOn` earlier than the current business date is refused: `400 { "code": "INVALID_RELEASE_DATE", "message": "releaseOn must not be earlier than the business date 2026-11-25" }`.
 
 ### Transactions
 - `GET /transactions/search?q=coffee&accountNumber=104000123455` → `[Transaction]` (free-text over description; known slow path)

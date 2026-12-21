@@ -89,6 +89,11 @@ public class AccountService {
         if (amount.signum() <= 0) {
             throw new BankingException("INVALID_AMOUNT", 400, "Hold amount must be positive");
         }
+        Date businessDate = BankDates.businessDate(new Date());
+        if (releaseOn == null || releaseOn.before(businessDate)) {
+            throw new BankingException("INVALID_RELEASE_DATE", 400,
+                    "releaseOn must not be earlier than the business date " + BankDates.formatDate(businessDate));
+        }
         long id = holdDao.insert(accountNumber, amount, reason.trim().toUpperCase(), teller, releaseOn);
         AuditLogger.record("AUD-HOLD-PLACED", teller, "account=" + accountNumber + " amount=" + amount + " reason=" + reason);
         return id;
