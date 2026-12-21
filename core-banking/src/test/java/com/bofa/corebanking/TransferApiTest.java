@@ -51,6 +51,23 @@ public class TransferApiTest {
         assertEquals("Amount exceeds the per-transfer limit of 15000.00 for CC-VISA", response.getBody().get("message"));
     }
 
+    @Test
+    public void replayedIdempotencyKeyReturnsTheOriginalTransferId() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        String body = "{\"fromAccount\":\"104000123455\",\"toAccount\":\"104000123463\",\"amount\":\"5.00\","
+                + "\"idempotencyKey\":\"P2P-TEST-REPLAY-1\"}";
+        ResponseEntity<Map> first = rest.withBasicAuth("dana.whitfield", "Welcome1!")
+                .postForEntity("/api/v1/transfers", new HttpEntity<String>(body, headers), Map.class);
+        assertEquals(HttpStatus.CREATED, first.getStatusCode());
+
+        ResponseEntity<Map> replay = rest.withBasicAuth("dana.whitfield", "Welcome1!")
+                .postForEntity("/api/v1/transfers", new HttpEntity<String>(body, headers), Map.class);
+        assertEquals(HttpStatus.CONFLICT, replay.getStatusCode());
+        assertEquals("DUPLICATE", replay.getBody().get("code"));
+        assertEquals(first.getBody().get("transferId"), replay.getBody().get("transferId"));
+    }
+
     private ResponseEntity<Map> transfer(String from, String to, String amount) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);

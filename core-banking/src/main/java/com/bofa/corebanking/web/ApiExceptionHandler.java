@@ -23,6 +23,9 @@ public class ApiExceptionHandler {
         Map<String, Object> body = new LinkedHashMap<String, Object>();
         body.put("code", e.getCode());
         body.put("message", e.getMessage());
+        if (e.getTransferId() != null) {
+            body.put("transferId", e.getTransferId());
+        }
         return ResponseEntity.status(e.getHttpStatus()).body(body);
     }
 

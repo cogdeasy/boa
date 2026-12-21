@@ -52,7 +52,7 @@ public class TransferService {
         if (idempotencyKey != null) {
             Transfer existing = transferDao.findByIdempotencyKey(idempotencyKey);
             if (existing != null) {
-                throw new BankingException("DUPLICATE", 409, "Transfer already submitted as " + existing.getTransferId());
+                throw BankingException.duplicate(existing.getTransferId());
             }
         }
         if (amount == null || amount.signum() <= 0) {
