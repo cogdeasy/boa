@@ -50,15 +50,19 @@ public class EndOfDayJob {
         int released = holdDao.releaseExpired(businessDate);
         int accrued = 0;
         for (Account a : accountDao.findOpenDeposits()) {
-            if (!"DDA-SAV".equals(a.getProductCode()) || a.getLedgerBalance().signum() <= 0) {
+            if (!"DDA-SAV".equals(a.getProductCode())) {
                 continue;
             }
-            BigDecimal interest = a.getLedgerBalance().multiply(savingsApy).divide(DAYS_IN_YEAR, 2, RoundingMode.HALF_EVEN);
+            // The list above is unlocked; interest is computed from the balance of the locked row.
+            BigDecimal balance = accountDao.lockLedgerBalance(a.getAccountNumber());
+            if (balance == null || balance.signum() <= 0) {
+                continue;
+            }
+            BigDecimal interest = balance.multiply(savingsApy).divide(DAYS_IN_YEAR, 2, RoundingMode.HALF_EVEN);
             if (interest.signum() == 0) {
                 continue;
             }
-            BigDecimal newBalance = a.getLedgerBalance().add(interest);
-            accountDao.updateLedgerBalance(a.getAccountNumber(), newBalance);
+            BigDecimal newBalance = accountDao.adjustLedgerBalance(a.getAccountNumber(), interest);
             Transaction tx = new Transaction();
             tx.setAccountNumber(a.getAccountNumber());
             tx.setPostedAt(new Date());
