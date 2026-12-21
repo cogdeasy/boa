@@ -37,7 +37,12 @@ public final class LegacyTokenCipher {
         }
     }
 
-    /** Password hash for teller console accounts. */
+    /**
+     * Unsalted MD5 of the password, as written by the 2009 IAM store.
+     *
+     * @deprecated only for verifying hashes that have not been re-hashed yet; never store its output.
+     */
+    @Deprecated
     public static String hashPassword(String password) {
         return DigestUtils.md5Hex(password);
     }
