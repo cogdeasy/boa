@@ -96,3 +96,11 @@ Payments posts money movement through core-banking `POST /transfers` (to the GL-
 ## statements-service (`:8082/api/v1/statements`)
 - `GET /{accountNumber}?month=2026-10` → `{ "accountNumber", "period", "openingBalance", "closingBalance", "lines": [Transaction] }`
 - `GET /{accountNumber}/pdf?month=2026-10` → `application/pdf`
+
+Both need HTTP Basic (realm `bofa`) with the caller's own core-banking username and password; the service
+checks them against core-banking and keeps no users of its own. `GET /health` is the only open route.
+- No or wrong credentials → `401`.
+- `CUSTOMER`: only accounts under their own CIF; any other account number, including one that does not
+  exist → `403`.
+- `TELLER`, `OPS`: any account.
+- `accountNumber` must be 12 digits with a valid check digit, else `400`.
