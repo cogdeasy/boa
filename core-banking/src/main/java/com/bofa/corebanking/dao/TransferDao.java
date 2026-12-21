@@ -32,9 +32,9 @@ public class TransferDao {
         }
     }
 
-    public Transfer findByIdempotencyKey(String key) {
+    public Transfer findByIdempotencyKey(String initiatedBy, String key) {
         try {
-            return jdbc.queryForObject(SELECT + " WHERE idempotency_key = ?", MAPPER, key);
+            return jdbc.queryForObject(SELECT + " WHERE initiated_by = ? AND idempotency_key = ?", MAPPER, initiatedBy, key);
         } catch (EmptyResultDataAccessException e) {
             return null;
         }
