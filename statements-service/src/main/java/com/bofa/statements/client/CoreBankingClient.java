@@ -8,6 +8,7 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -25,7 +26,7 @@ public class CoreBankingClient {
 
     private static final Logger log = LoggerFactory.getLogger(CoreBankingClient.class);
 
-    private final RestTemplate restTemplate = new RestTemplate();
+    private RestTemplate restTemplate;
 
     @Value("${bofa.core-banking.base-url:http://localhost:8080/api/v1}")
     private String baseUrl;
@@ -36,10 +37,22 @@ public class CoreBankingClient {
     @Value("${bofa.core-banking.password:}")
     private String password;
 
+    @Value("${bofa.core-banking.connect-timeout-ms:2000}")
+    private int connectTimeoutMs;
+
+    @Value("${bofa.core-banking.read-timeout-ms:5000}")
+    private int readTimeoutMs;
+
     private HttpHeaders headers;
 
     @PostConstruct
     void init() {
+        // Without timeouts a slow core-banking parks every Tomcat request thread in socketRead0.
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(connectTimeoutMs);
+        factory.setReadTimeout(readTimeoutMs);
+        restTemplate = new RestTemplate(factory);
+
         headers = new HttpHeaders();
         String basic = org.apache.commons.codec.binary.Base64.encodeBase64String(
                 (username + ":" + password).getBytes(StandardCharsets.UTF_8));
