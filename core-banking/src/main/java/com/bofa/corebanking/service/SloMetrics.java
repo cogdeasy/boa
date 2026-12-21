@@ -21,12 +21,31 @@ public class SloMetrics {
     private final Map<String, Deque<long[]>> samples = new ConcurrentHashMap<String, Deque<long[]>>();
 
     public void record(String endpoint, long durationMs, int status) {
+        record(endpoint, durationMs, status, System.currentTimeMillis());
+    }
+
+    void record(String endpoint, long durationMs, int status, long nowMs) {
         Deque<long[]> q = samples.get(endpoint);
         if (q == null) {
             samples.putIfAbsent(endpoint, new ConcurrentLinkedDeque<long[]>());
             q = samples.get(endpoint);
         }
-        q.addLast(new long[]{System.currentTimeMillis(), durationMs, status});
+        q.addLast(new long[]{nowMs, durationMs, status});
+        // Samples are appended in time order, so expired ones are at the head. Pruning here keeps
+        // the deque bounded to the window even when /ops/health/slo is never polled.
+        long cutoff = nowMs - WINDOW_MS;
+        long[] head;
+        while ((head = q.peekFirst()) != null && head[0] < cutoff) {
+            q.removeFirstOccurrence(head);
+        }
+    }
+
+    int retainedSamples() {
+        int n = 0;
+        for (Deque<long[]> q : samples.values()) {
+            n += q.size();
+        }
+        return n;
     }
 
     public Map<String, Map<String, Object>> snapshot() {
