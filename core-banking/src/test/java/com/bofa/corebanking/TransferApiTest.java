@@ -16,6 +16,8 @@ import org.springframework.test.context.junit4.SpringRunner;
 import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 
 @RunWith(SpringRunner.class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -56,6 +58,55 @@ public class TransferApiTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         String body = "{\"fromAccount\":\"" + from + "\",\"toAccount\":\"" + to + "\",\"amount\":\"" + amount + "\"}";
         return rest.withBasicAuth("dana.whitfield", "Welcome1!")
+                .postForEntity("/api/v1/transfers", new HttpEntity<String>(body, headers), Map.class);
+    }
+
+    @Test
+    public void idempotencyKeyUsedByOneCallerDoesNotBlockAnotherCaller() {
+        String key = "BP-20261125-000124";
+        ResponseEntity<Map> customer = transferWithKey("dana.whitfield", "Welcome1!", "104000123455", "104000123463", "0.01", key);
+        assertEquals(HttpStatus.CREATED, customer.getStatusCode());
+
+        ResponseEntity<Map> other = transferWithKey("teller01", "Teller#2019", "211000048218", "307000555010", "25.00", key);
+        assertEquals(HttpStatus.CREATED, other.getStatusCode());
+        assertEquals("POSTED", other.getBody().get("status"));
+        assertNotEquals(customer.getBody().get("transferId"), other.getBody().get("transferId"));
+    }
+
+    @Test
+    public void repeatedKeyWithSameCallerAndSameTransferIsDuplicate() {
+        String key = "IDEM-SAME-REQUEST";
+        ResponseEntity<Map> first = transferWithKey("dana.whitfield", "Welcome1!", "104000123455", "104000123463", "5.00", key);
+        assertEquals(HttpStatus.CREATED, first.getStatusCode());
+
+        ResponseEntity<Map> replay = transferWithKey("dana.whitfield", "Welcome1!", "104000123455", "104000123463", "5.0", key);
+        assertEquals(HttpStatus.CONFLICT, replay.getStatusCode());
+        assertEquals("DUPLICATE", replay.getBody().get("code"));
+        assertEquals("Transfer already submitted as " + first.getBody().get("transferId"), replay.getBody().get("message"));
+    }
+
+    @Test
+    public void repeatedKeyWithDifferentTransferIsRejectedAndNotReportedAsDuplicate() {
+        String key = "IDEM-DIFFERENT-REQUEST";
+        ResponseEntity<Map> first = transferWithKey("dana.whitfield", "Welcome1!", "104000123455", "104000123463", "5.00", key);
+        assertEquals(HttpStatus.CREATED, first.getStatusCode());
+
+        ResponseEntity<Map> otherAmount = transferWithKey("dana.whitfield", "Welcome1!", "104000123455", "104000123463", "6.00", key);
+        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, otherAmount.getStatusCode());
+        assertEquals("IDEMPOTENCY_KEY_REUSED", otherAmount.getBody().get("code"));
+        assertFalse(String.valueOf(otherAmount.getBody().get("message")).contains("TRF-"));
+
+        ResponseEntity<Map> otherDestination = transferWithKey("dana.whitfield", "Welcome1!", "104000123455", "307000555010", "5.00", key);
+        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, otherDestination.getStatusCode());
+        assertEquals("IDEMPOTENCY_KEY_REUSED", otherDestination.getBody().get("code"));
+    }
+
+    private ResponseEntity<Map> transferWithKey(String user, String password, String from, String to, String amount, String key) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        String body = "{\"fromAccount\":\"" + from + "\",\"toAccount\":\"" + to + "\",\"amount\":\"" + amount
+                + "\",\"idempotencyKey\":\"" + key + "\"}";
+        return rest.withBasicAuth(user, password)
                 .postForEntity("/api/v1/transfers", new HttpEntity<String>(body, headers), Map.class);
     }
 

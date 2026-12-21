@@ -56,8 +56,12 @@ CREATE TABLE book_transfer (
     status           VARCHAR(10)    NOT NULL,
     initiated_by     VARCHAR(40)    NOT NULL,
     posted_at        TIMESTAMP      NOT NULL,
-    business_date    DATE           NOT NULL
+    business_date    DATE           NOT NULL,
+    -- Owner of the idempotency key: the initiating user, or NULL when the transfer has no key.
+    idempotency_scope VARCHAR(40) AS (CASE WHEN idempotency_key IS NULL THEN NULL ELSE initiated_by END)
 );
+-- An idempotency key belongs to the user who sent it; transfers without a key are not constrained.
+CREATE UNIQUE INDEX ux_book_transfer_initiator_key ON book_transfer (idempotency_scope, idempotency_key);
 
 CREATE TABLE funds_hold (
     hold_id          BIGINT AUTO_INCREMENT PRIMARY KEY,

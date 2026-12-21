@@ -12,6 +12,7 @@ import com.bofa.corebanking.domain.Transaction;
 import com.bofa.corebanking.domain.Transfer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,9 +51,10 @@ public class TransferService {
         log.info("Transfer request from={} to={} amount={} by={}", fromNumber, toNumber, amount, initiatedBy);
 
         if (idempotencyKey != null) {
-            Transfer existing = transferDao.findByIdempotencyKey(idempotencyKey);
+            // Keys are private to the initiating user, and a key only identifies a repeat of the same transfer.
+            Transfer existing = transferDao.findByIdempotencyKey(initiatedBy, idempotencyKey);
             if (existing != null) {
-                throw new BankingException("DUPLICATE", 409, "Transfer already submitted as " + existing.getTransferId());
+                throw repeated(existing, fromNumber, toNumber, amount);
             }
         }
         if (amount == null || amount.signum() <= 0) {
@@ -102,7 +104,12 @@ public class TransferService {
         t.setInitiatedBy(initiatedBy);
         t.setPostedAt(now);
         t.setBusinessDate(businessDate);
-        transferDao.insert(t);
+        try {
+            transferDao.insert(t);
+        } catch (DuplicateKeyException e) {
+            // A concurrent request from the same user posted this key first; this one rolls back.
+            throw repeated(transferDao.findByIdempotencyKey(initiatedBy, idempotencyKey), fromNumber, toNumber, amount);
+        }
 
         String description = memo == null || memo.isEmpty() ? "ONLINE TRANSFER" : "ONLINE TRANSFER " + memo.toUpperCase();
         transactionDao.insert(posting(fromNumber, now, businessDate, "DEBIT", amount.negate(), fromBalance,
@@ -133,6 +140,20 @@ public class TransferService {
             throw new BankingException("LIMIT_EXCEEDED", 422,
                     "Amount exceeds the per-transfer limit of " + limit + " for " + to.getProductCode());
         }
+    }
+
+    private static BankingException repeated(Transfer existing, String fromNumber, String toNumber, BigDecimal amount) {
+        if (existing == null || !isSameTransfer(existing, fromNumber, toNumber, amount)) {
+            return new BankingException("IDEMPOTENCY_KEY_REUSED", 422,
+                    "idempotencyKey was already used for a different transfer");
+        }
+        return new BankingException("DUPLICATE", 409, "Transfer already submitted as " + existing.getTransferId());
+    }
+
+    private static boolean isSameTransfer(Transfer existing, String fromNumber, String toNumber, BigDecimal amount) {
+        return existing.getFromAccount().equals(fromNumber)
+                && existing.getToAccount().equals(toNumber)
+                && amount != null && existing.getAmount().compareTo(amount) == 0;
     }
 
     public Transfer get(String transferId) {
