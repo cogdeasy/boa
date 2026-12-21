@@ -45,7 +45,17 @@ public class TransferController {
 
     @RequestMapping(value = "/{transferId}", method = RequestMethod.GET)
     public Transfer get(@PathVariable String transferId) {
-        return transferService.get(transferId);
+        Transfer transfer = transferService.get(transferId);
+        if (currentUser.isCustomer() && !isPartyTo(transfer, currentUser.cif())) {
+            throw new BankingException("FORBIDDEN", 403, "Not your transfer");
+        }
+        return transfer;
+    }
+
+    /** A customer may read a transfer only when they own its source or destination account. */
+    private boolean isPartyTo(Transfer transfer, String cif) {
+        return cif != null && (cif.equals(accountService.getAccount(transfer.getFromAccount()).getCif())
+                || cif.equals(accountService.getAccount(transfer.getToAccount()).getCif()));
     }
 
     public static class TransferRequest {
