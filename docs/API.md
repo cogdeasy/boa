@@ -78,7 +78,18 @@ Authentication is HTTP Basic against the core-banking user store. Roles: `CUSTOM
   Errors: `422 { "code": "NSF", "message": "Insufficient available funds" }`, `422 LIMIT_EXCEEDED`, `422 PRODUCT_LIMIT_NOT_CONFIGURED`, `404 ACCOUNT_NOT_FOUND`, `409 DUPLICATE`.
   - Every transfer is checked against the destination product's per-transfer limit (see Accounts), before funds and daily limits:
     `422 { "code": "LIMIT_EXCEEDED", "message": "Amount exceeds the per-transfer limit of 15000.00 for CC-VISA" }`.
-    Customer-initiated transfers are also checked against the source account's daily transfer limit (`422 LIMIT_EXCEEDED`).
+    Every transfer, whoever initiates it, is also checked against the source account's daily transfer limit (`422 LIMIT_EXCEEDED`).
+  - Who may debit which account (anything not listed is refused with `403 FORBIDDEN`, checked before limits and funds):
+
+    | caller | source account | destination |
+    |---|---|---|
+    | `CUSTOMER` | an account under the caller's own CIF | any |
+    | `TELLER` | any customer account | any |
+    | payments hub login (`bofa.payments-hub.service-user`, role `OPS`) | any customer account | the GL-SUSP suspense account only |
+    | any other `OPS` login | none | – |
+
+    A general-ledger account (product `GL-*`, e.g. the suspense account) is never accepted as `fromAccount`:
+    there is no settlement role yet, so moving money out of suspense is not available through this endpoint.
   - A destination product with no `product_limit` row fails closed: `422 PRODUCT_LIMIT_NOT_CONFIGURED`.
   - Card payment example: `{ "fromAccount": "104000123463", "toAccount": "440000528719", "amount": "250.00" }` → `201`.
 - `GET /transfers/{transferId}` → transfer record.
